@@ -11,10 +11,21 @@ extern(C) extern __gshared ubyte _bss_end;
 @nogc:
 nothrow:
 
+enum uint FDT_BEGIN_NODE = 0x00000001;
+enum uint FDT_END_NODE   = 0x00000002;
+enum uint FDT_PROP       = 0x00000003;
+enum uint FDT_NOP        = 0x00000004;
+enum uint FDT_END        = 0x00000009;
+
 struct SBI_RETURN{
     size_t error;
     size_t value;
 };
+
+struct PAIRS(T){
+    T a;
+    T b;
+}
 
 extern(C) struct FTB_HEADER{
     uint MAGIC;
@@ -34,6 +45,16 @@ extern(C) struct FTB_HEADER{
         }
         return;
     }
+}
+
+T SWAP(T)(T a){
+    T x = 0;
+    for(int i = 0; i < T.sizeof; i++){
+        x = x << 8;
+        x = x + (a&0xFF);
+        a = a >> 8;
+    }
+    return x;
 }
 
 @system
@@ -127,19 +148,55 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
         putstr("Identifying Hardware Threads (HART)");
         putchar('\n');
     }
-
+    
     //find invalid regions in memory
+    PAIRS!(void*) *legacy_invalid_regions;
+    size_t legacy_invalid_entry_amt;
     {
         putstr("Checking Invalid Regions in Memory");
         putchar('\n');
+        size_t amount = 0;
+
+        size_t offset = SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).res_mem_offset);
+        size_t *chunks = cast(size_t *)(cast(ubyte *)DEVICE_TREE_POINTER + offset);
+
+        {
+            size_t *copy = chunks;
+            for(int i = 0; !(*copy == 0 && *(copy + 1) == 0); i++){
+                amount = amount + 1;
+                copy = copy + 1;
+            }
+            amount = amount / 2;
+        }
+        legacy_invalid_regions = cast(PAIRS!(void *)*)chunks;
+        legacy_invalid_entry_amt = amount;
     }
-    
+
+    //walk the tree AHHHHHHHH
+    {
+        uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
+        
+
+    }    
 
     //Display all valid and invalid regions in memory
     {
         putstr("Memory regions:");
         putchar('\n');
+
+        if(!legacy_invalid_entry_amt){
+            putstr("None indicated by memreserve");
+            putchar('\n');
+        }
+
+        for(int i = 0; i<legacy_invalid_entry_amt; i++){
+            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a), 0);
+            putstr(" ~ ");
+            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a) + SWAP(cast(size_t)legacy_invalid_regions[i].b), 0);
+            putchar('\n');
+        }
     }
 
+    putstr("OK.");
     return;
 }
