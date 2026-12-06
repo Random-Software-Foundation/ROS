@@ -13,14 +13,14 @@ extern(C) void putchar(char ch){
 }
 
 @system
-extern(C) void puts(const char *str){
+extern(C) size_t puts(const char *str){
     size_t index = 0;
     while(str[index] != 0x00){
         putchar(str[index]);
         index++;
     }
     putchar('\n');
-    return;
+    return index;
 }
 
 @system

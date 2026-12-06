@@ -175,8 +175,56 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     //walk the tree AHHHHHHHH
     {
         uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
-        
+        char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+        size_t offset = 0;
+        size_t depth = 0;
 
+        if(SWAP(tree[0]) != FDT_BEGIN_NODE){
+            PANIC("tree is not treeing");
+            offset++;
+        }
+
+        for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
+            switch(SWAP(tree[offset])){
+                case FDT_END:
+                    goto leave;
+                case FDT_END_NODE:
+                    depth--;
+                    break;
+                case FDT_BEGIN_NODE:
+                    depth++;
+                    
+                    offset++;
+                    char *s = cast(char *)(&tree[offset]);
+                    size_t length = puts(s) + 1;
+
+                    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                    offset--;
+                    break;
+                case FDT_NOP:
+                    break;
+                case FDT_PROP:
+                    //check length
+                    offset++;
+                    size_t length = SWAP(tree[offset]);
+                    
+                    //get name offset in strings
+                    offset++;
+                    size_t nameoff = SWAP(tree[offset]);
+                    puts(&(str_holdings)[nameoff]);
+
+                    //this is the other thingy
+                    offset++;
+                    char *str = cast(char *)(&tree[offset]);
+
+                    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                    offset--;
+                    break;
+                default:
+                    PANIC("Could not parse struct block");
+            }
+        }
+        leave:
     }    
 
     //Display all valid and invalid regions in memory
