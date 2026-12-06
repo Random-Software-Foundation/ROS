@@ -29,11 +29,15 @@ SECTIONS
     .bss :
     {
         . = ALIGN(8);
+        _bss_start = .;
         *(.bss)
         *(.bss*)
 
         *(COMMON)
-
+        _bss_end = .;
+    }
+    .stack :
+    {
         . = ALIGN(16);
         _stack_bottom = .;
         . += 8192;
@@ -41,5 +45,6 @@ SECTIONS
 
         /* technically not needed but I dont trust my skills*/
         . += 16;
+        _stack_top = .;
     }
 }

@@ -2,21 +2,23 @@ module cstdlib;
 
 @nogc:
 @system:
+nothrow:
 
-void *memcpy(void *dest, void *source, size_t n){
+extern(C) void *memcpy(void *dest, void *source, size_t n){
     for(size_t i = 0; i<n; i++){
         (cast(char *)dest)[i] = (cast(char *)source)[i];
     }
     return dest;
 }
 
-void *memset(void *dest, ubyte set, size_t n){
+extern(C) void *memset(void *dest, int set, size_t n){
+    ubyte sset = cast(ubyte)(set & 0xFF);
     for(size_t i = 0; i<n; i++){
-        (cast(char *)dest)[i] = set;
+        (cast(char *)dest)[i] = sset;
     }
     return dest;
 }
-void *memmove(void *dest, void *source, size_t n){
+extern(C) void *memmove(void *dest, void *source, size_t n){
     if(cast(size_t)dest < cast(size_t)source){
         for(size_t i = 0; i<n; i++){
             (cast(char *)dest)[i] = (cast(char *)dest)[i];
@@ -31,7 +33,7 @@ void *memmove(void *dest, void *source, size_t n){
     return dest;
 }
 
-int memcmp(void *dest, void *source, size_t n){
+extern(C) int memcmp(void *dest, void *source, size_t n){
     size_t index = 0;
     for(size_t i = 0; i<n; i++){
         if((cast(char *)dest)[i] != (cast(char *)source)[i]){

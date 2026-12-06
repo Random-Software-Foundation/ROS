@@ -2,9 +2,11 @@ module kernel;
 
 import ldc.attributes;
 import ldc.llvmasm;
-
 import cstdlib;
 import video;
+
+extern(C) extern __gshared ubyte _bss_start;
+extern(C) extern __gshared ubyte _bss_end;
 
 @nogc:
 nothrow:
@@ -14,7 +16,7 @@ struct SBI_RETURN{
     size_t value;
 };
 
-struct FTB_HEADER{
+extern(C) struct FTB_HEADER{
     uint MAGIC;
     uint SIZE;
     uint structure_offset;
@@ -34,9 +36,10 @@ struct FTB_HEADER{
     }
 }
 
-@trusted
-@naked
-extern(C) void create_exception(
+@system
+@nogc 
+nothrow 
+extern(C) SBI_RETURN create_exception(
     size_t a0,
     size_t a1,
     size_t a2,
@@ -48,28 +51,30 @@ extern(C) void create_exception(
 ){
     size_t err;
     size_t val;
-    asm @trusted nothrow{
-        "mv a0, %2\n"
-        "mv a1, %3\n"
-        "mv a2, %4\n"
-        "mv a3, %5\n"
-        "mv a4, %6\n"
-        "mv a5, %7\n"
-        "mv a6, %8\n"
-        "mv a7, %9\n"
-        "ecall\n"
-        "mv %0, a0\n"
-        "mv %1, a1\n"
-        "ret\n"
+
+    asm @nogc nothrow{
+        `
+        mv a0, %2
+        mv a1, %3
+        mv a2, %4
+        mv a3, %5
+        mv a4, %6
+        mv a5, %7
+        mv a6, %8
+        mv a7, %9
+        ecall
+        mv %0, a0
+        mv %1, a1
+        `
         : "=r" (err), "=r" (val)
         : "r"(a0),"r"(a1),"r"(a2),"r"(a3),"r"(a4),"r"(a5),"r"(a6),"r"(a7)
         : "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "memory";
-    };
+    }
 
     SBI_RETURN ret;
     ret.error = err;
     ret.value = val;
-    return SBI_RETURN;
+    return ret;
 }
 
 @system
@@ -99,30 +104,41 @@ extern(C) noreturn PANIC(string msg){
 
 @system
 extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
-    putstr(":) Starting Kernel");
+    putchar('\n');
+
+    putstr("Starting Kernel");
+    putchar('\n');
+
+    //initialized memory
+    memset(&_bss_start, 0, ((cast(size_t)&_bss_end) - (cast(size_t)&_bss_start)));
+    putstr("Initialized Memory");
+    putchar('\n');
 
     //boot core
     {
-        putstr("Booted core:");
+        putstr("Booted core: ");
         uint b_core = (cast(FTB_HEADER *)DEVICE_TREE_POINTER).BOOT_CPU_CORE;
-        printf("%d",b_core);
+        print_int(cast(size_t)b_core, 0);
+        putchar('\n');
     }
 
     //counting cores
     {
         putstr("Identifying Hardware Threads (HART)");
-
+        putchar('\n');
     }
 
     //find invalid regions in memory
     {
         putstr("Checking Invalid Regions in Memory");
+        putchar('\n');
     }
     
 
     //Display all valid and invalid regions in memory
     {
         putstr("Memory regions:");
+        putchar('\n');
     }
 
     return;
