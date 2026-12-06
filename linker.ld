@@ -2,7 +2,7 @@ ENTRY(boot)
 SECTIONS
 {
     /* NOTE: CHANGE ADDRESS DEPENDING ON PLATFORM */
-    . = 0x80200000;
+    . = 0x80400000;
 
     .text : 
     {

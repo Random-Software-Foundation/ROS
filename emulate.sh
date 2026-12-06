@@ -1,1 +1,1 @@
-qemu-system-riscv64 -machine virt -nographic -kernel kernel.elf
+qemu-system-riscv32 -machine virt -nographic -kernel kernel.elf

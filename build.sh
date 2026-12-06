@@ -1,6 +1,6 @@
-clang_flags="--target=riscv64-unknown-elf -mabi=lp64 -x assembler"
+clang_flags="--target=riscv32-unknown-elf -mabi=ilp32 -x assembler"
 
-ldc_flags="-betterC --mtriple=riscv64-unknown-elf -mattr=+m,+a,+f,+d,+c --relocation-model=pic -boundscheck=off -mabi=lp64"
+ldc_flags="-betterC --mtriple=riscv32-unknown-elf -mattr=+m,+a,+f,+d,+c --relocation-model=pic -boundscheck=off -mabi=ilp32"
 
 clang ${clang_flags} -c boot.asm -o boot.o
 ldc2 ${ldc_flags} -c kernel.d cstdlib.d video.d -of=kernel.o

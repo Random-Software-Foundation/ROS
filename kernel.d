@@ -181,10 +181,18 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
 
         if(SWAP(tree[0]) != FDT_BEGIN_NODE){
             PANIC("tree is not treeing");
+        }
+        else{
+            offset++;
+            putstr("ROOT\n");
+            depth++;
             offset++;
         }
 
         for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
+            for(int i = 0; i<depth; i++){
+                putchar('\t');
+            }
             switch(SWAP(tree[offset])){
                 case FDT_END:
                     goto leave;
@@ -217,6 +225,10 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
                     offset++;
                     char *str = cast(char *)(&tree[offset]);
 
+                    if(length > 0 && !str[length - 1]){
+                        puts(str);
+                    }
+
                     offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
                     offset--;
                     break;
@@ -225,6 +237,7 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
             }
         }
         leave:
+        putchar('\n');
     }    
 
     //Display all valid and invalid regions in memory

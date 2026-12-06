@@ -31,7 +31,7 @@ extern(C) void putstr(string str){
     return;
 }
 
-extern(C) void print_int(long num, size_t digits){
+extern(C) void print_int(int num, size_t digits){
     bool neg = false;
     if(num < 0){
         neg = true;
@@ -85,7 +85,7 @@ extern(C) void print_int(long num, size_t digits){
     }
 }
 
-extern(C) void print_uint(ulong num, size_t digits){
+extern(C) void print_uint(uint num, size_t digits){
     if(num == 0 && digits != 0){
         return;
     }
