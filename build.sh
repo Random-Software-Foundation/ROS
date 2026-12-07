@@ -3,7 +3,7 @@ clang_flags="--target=riscv32-unknown-elf -mabi=ilp32 -x assembler"
 ldc_flags="-betterC --mtriple=riscv32-unknown-elf -mattr=+m,+a,+f,+d,+c --relocation-model=pic -boundscheck=off -mabi=ilp32"
 
 clang ${clang_flags} -c boot.asm -o boot.o
-ldc2 ${ldc_flags} -c kernel.d cstdlib.d video.d fdt.d -of=kernel.o
+ldc2 ${ldc_flags} -c kernel.d cstdlib.d video.d fdt.d kstdlib.d dstdlib.d -of=kernel.o
 ld.lld -T linker.ld boot.o kernel.o -o kernel.elf
 
 rm -rf *.o

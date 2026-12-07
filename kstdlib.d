@@ -1,0 +1,78 @@
+module kstdlib;
+import video;
+import ldc.llvmasm;
+import ldc.attributes; 
+
+@nogc:
+nothrow:
+
+@system
+extern(C) noreturn PANIC(string msg){
+    putstr(msg);
+    for(;;){
+        __asm(
+            "wfi\n",""
+        );
+    }
+}
+
+@system WARNING(string msg){
+    putstr(msg);
+    return;
+}
+
+struct SBI_RETURN{
+    size_t error;
+    size_t value;
+};
+
+@system
+@nogc 
+nothrow 
+extern(C) SBI_RETURN create_exception(
+    size_t a0,
+    size_t a1,
+    size_t a2,
+    size_t a3,
+    size_t a4,
+    size_t a5,
+    size_t a6,
+    size_t a7
+){
+    size_t err;
+    size_t val;
+
+    asm @nogc nothrow{
+        `
+        mv a0, %2
+        mv a1, %3
+        mv a2, %4
+        mv a3, %5
+        mv a4, %6
+        mv a5, %7
+        mv a6, %8
+        mv a7, %9
+        ecall
+        mv %0, a0
+        mv %1, a1
+        `
+        : "=r" (err), "=r" (val)
+        : "r"(a0),"r"(a1),"r"(a2),"r"(a3),"r"(a4),"r"(a5),"r"(a6),"r"(a7)
+        : "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "memory";
+    }
+
+    SBI_RETURN ret;
+    ret.error = err;
+    ret.value = val;
+    return ret;
+}
+
+@system
+extern(C) void __assert(const(char)* msg, const(char)* file, uint line) {
+    puts(msg);
+    for(;;){
+        __asm(
+            "wfi\n",""
+        );
+    }
+}

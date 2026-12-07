@@ -1,7 +1,12 @@
 module fdt;
 
+import dstdlib;
 import cstdlib;
 import video;
+import kstdlib;
+
+@nogc:
+nothrow:
 
 enum uint FDT_BEGIN_NODE = 0x00000001;
 enum uint FDT_END_NODE   = 0x00000002;
@@ -30,7 +35,7 @@ extern(C) struct FTB_HEADER{
 }
 
 @system 
-void display_fdt(void *DEVICE_TREE_POINTER, string find){
+void display_fdt(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
     char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
     size_t offset = 0;
@@ -96,4 +101,28 @@ void display_fdt(void *DEVICE_TREE_POINTER, string find){
     leave:
     putchar('\n');
     return;
+}
+
+@system
+void *walk_fdt(void *DEVICE_TREE_POINTER, const char *COMPATIBLE){
+    uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
+    char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+    size_t offset = 0;
+    size_t depth = 0;
+
+    void *ret = null;
+
+    return ret;
+}
+
+@system
+void *find_reserved_memory_fdt(void *DEVICE_TREE_POINTER){
+    uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
+    char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+    size_t offset = 0;
+    size_t depth = 0;
+
+    void *ret = null;
+
+    return ret;
 }

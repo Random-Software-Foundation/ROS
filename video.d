@@ -2,6 +2,8 @@ module video;
 
 import cstdlib;
 import kernel;
+import dstdlib;
+import kstdlib;
 
 @system:
 @nogc:
