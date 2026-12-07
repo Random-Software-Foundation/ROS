@@ -9,6 +9,11 @@ struct PAIRS(T){
     T b;
 }
 
+struct DYNAMIC_PAIR(T, U){
+    T a;
+    U b;
+}
+
 T SWAP(T)(T a){
     T x = 0;
     for(int i = 0; i < T.sizeof; i++){
