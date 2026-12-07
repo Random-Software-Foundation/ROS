@@ -105,3 +105,9 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     putstr("OK.");
     return;
 }
+
+@safe
+@live
+extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, void *LEGACY_MEMORY_REGIONS, size_t LMR_AMT, void *MEMORY, void *RESERVED_MEMORY){
+    PANIC("No panic :)");
+}

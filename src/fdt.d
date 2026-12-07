@@ -276,3 +276,46 @@ PAIRS!(void *) fetch_memory_map(void *DEVICE_TREE_POINTER){
     putchar('\n');
     return ret;
 }
+
+DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
+    char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+    size_t index = 0;
+
+    //FDT BEGIN NODE
+    if(SWAP(NODE[offset]) != FDT_BEGIN_NODE){
+        PANIC("Memory given wasn't valid!");
+    }
+
+    //expects memory@ or ddr@ or some variant
+    offset = offset + 1;
+    char *readable_name = cast(char *)(NODE[offset]);
+    size_t length = strlen(s);
+
+    
+    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+
+    //FDT_PROP
+    if(SWAP(NODE[offset]) != FDT_PROP){
+        PANIC("Faulty memory block was given by fdt drivers");
+    }
+
+    //length
+    offset++;
+    length = SWAP(NODE[offset]) + 1;
+    
+    char* nameoff = &str_holdings[SWAP(NODE(offset))];
+
+    offset++;
+    char *desc = cast(char *)(&NODE[offset]);
+    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+
+    //check
+    if(memcmp(nameoff, cast(char *)"device_type") != 0 && memcmp(desc, cast(char *)"memory", 6) != 0){
+        if(memcmp(s, cast(char *)"memory@", 7) != 0){
+            PANIC("Faulty parameter given");
+        }
+    }
+
+    //even though there may be multiple memory segments,
+    //the kernel will only take the first one that has sufficient memory usage
+}
