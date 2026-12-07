@@ -62,7 +62,27 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     }
     
     //display the FDT
-    display_fdt(DEVICE_TREE_POINTER);
+    display_fdt_from_header(DEVICE_TREE_POINTER);
+
+    putchar('\n');
+    putchar('\n');
+
+    //display memory region
+    PAIRS!(void *) memory_map = fetch_memory_map(DEVICE_TREE_POINTER);
+    
+    if(memory_map.a !is null){
+        putstr("Memory section given: ");
+        putchar('\n');
+        display_fdt_same_depth(DEVICE_TREE_POINTER, memory_map.a);
+        putchar('\n');
+    }
+    
+    if(memory_map.b !is null){
+        putstr("Reserved Memory: ");
+        putchar('\n');
+        display_fdt_same_depth(DEVICE_TREE_POINTER, memory_map.b);
+        putchar('\n');
+    }
 
     //Display all valid and invalid regions in memory
     {

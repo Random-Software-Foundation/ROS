@@ -35,7 +35,7 @@ extern(C) struct FTB_HEADER{
 }
 
 @system 
-void display_fdt(void *DEVICE_TREE_POINTER){
+void display_fdt_from_header(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
     char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
     size_t offset = 0;
@@ -44,27 +44,35 @@ void display_fdt(void *DEVICE_TREE_POINTER){
     if(SWAP(tree[0]) != FDT_BEGIN_NODE){
         PANIC("FDT tree is not treeing");
     }
-    else{
-        offset++;
-        putstr("ROOT\n");
-        depth++;
-        offset++;
-    }
-
     for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
-        for(int i = 0; i<depth; i++){
-            putchar('\t');
-        }
         switch(SWAP(tree[offset])){
             case FDT_END:
                 goto leave;
             case FDT_END_NODE:
                 depth--;
+                if(depth == 0){
+                    return;
+                }
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+                putstr("NODE_END");
+                putchar('\n');
                 break;
             case FDT_BEGIN_NODE:
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+                putstr("NODE_START");
+                putchar('\n');
+
                 depth++;
-                
                 offset++;
+
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+
                 char *s = cast(char *)(&tree[offset]);
                 size_t length = puts(s) + 1;
 
@@ -80,6 +88,9 @@ void display_fdt(void *DEVICE_TREE_POINTER){
                 
                 //get name offset in strings
                 offset++;
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
                 size_t nameoff = SWAP(tree[offset]);
                 puts(&(str_holdings)[nameoff]);
 
@@ -88,6 +99,92 @@ void display_fdt(void *DEVICE_TREE_POINTER){
                 char *str = cast(char *)(&tree[offset]);
 
                 if(length > 0 && !str[length - 1]){
+                    for(int i = 0; i<depth; i++){
+                        putchar('\t');
+                    }
+                    puts(str);
+                }
+
+                offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                offset--;
+                break;
+            default:
+                PANIC("Could not parse struct block");
+        }
+    }
+    leave:
+    putchar('\n');
+    return;
+}
+
+@system 
+void display_fdt_same_depth(void*DEVICE_TREE_POINTER, void *TREE){
+    uint *tree = cast(uint *)TREE;
+    char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+    size_t offset = 0;
+    size_t depth = 0;
+
+    if(SWAP(tree[0]) != FDT_BEGIN_NODE){
+        PANIC("FDT tree is not treeing");
+    }
+    for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
+        switch(SWAP(tree[offset])){
+            case FDT_END:
+                goto leave;
+            case FDT_END_NODE:
+                depth--;
+                if(depth == 0){
+                    return;
+                }
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+                putstr("NODE_END");
+                putchar('\n');
+                break;
+            case FDT_BEGIN_NODE:
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+                putstr("NODE_START");
+                putchar('\n');
+
+                depth++;
+                offset++;
+
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+
+                char *s = cast(char *)(&tree[offset]);
+                size_t length = puts(s) + 1;
+
+                offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                offset--;
+                break;
+            case FDT_NOP:
+                break;
+            case FDT_PROP:
+                //check length
+                offset++;
+                size_t length = SWAP(tree[offset]);
+                
+                //get name offset in strings
+                offset++;
+                for(int i = 0; i<depth; i++){
+                    putchar('\t');
+                }
+                size_t nameoff = SWAP(tree[offset]);
+                puts(&(str_holdings)[nameoff]);
+
+                //this is the other thingy
+                offset++;
+                char *str = cast(char *)(&tree[offset]);
+
+                if(length > 0 && !str[length - 1]){
+                    for(int i = 0; i<depth; i++){
+                        putchar('\t');
+                    }
                     puts(str);
                 }
 
@@ -112,17 +209,70 @@ void *walk_fdt(void *DEVICE_TREE_POINTER, const char *COMPATIBLE){
 
     void *ret = null;
 
+    for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
+    }
+
     return ret;
 }
 
 @system
-void *find_reserved_memory_fdt(void *DEVICE_TREE_POINTER){
+PAIRS!(void *) fetch_memory_map(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
     char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
     size_t offset = 0;
     size_t depth = 0;
 
-    void *ret = null;
+    PAIRS!(void *) ret;
+    ret.a = null;
+    ret.b = null;
+    
+    for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
+        switch(SWAP(tree[offset])){
+            case FDT_END:
+                goto leave;
+            case FDT_END_NODE:
+                depth--;
+                break;
+            case FDT_BEGIN_NODE:
+                depth++;
 
+                offset++;
+                char *s = cast(char *)(&tree[offset]);
+                size_t length = strlen(s) + 1;
+                if(depth == 2 && memcmp(s, cast(char *)"memory@", 7) == 0){
+                   ret.a = &tree[offset - 1];
+                }
+
+                if(depth == 2 && strcmp(s, cast(char *)"reserved-memory") == 0){
+                    ret.b = &tree[offset - 1];
+                }
+
+                offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                offset--;
+                break;
+            case FDT_NOP:
+                break;
+            case FDT_PROP:
+                //check length
+                offset++;
+                size_t length = SWAP(tree[offset]);
+                
+                //get name offset in strings
+                offset++;
+                size_t nameoff = SWAP(tree[offset]);
+
+                //this is the other thingy
+                offset++;
+                char *str = cast(char *)(&tree[offset]);
+
+                offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                offset--;
+                break;
+            default:
+                PANIC("Could not parse struct block");
+        }
+    }
+    leave:
+    putchar('\n');
     return ret;
 }
