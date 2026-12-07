@@ -5,3 +5,5 @@ ldc_flags="-betterC --mtriple=riscv32-unknown-elf -mattr=+m,+a,+f,+d,+c --reloca
 clang ${clang_flags} -c boot.asm -o boot.o
 ldc2 ${ldc_flags} -c kernel.d cstdlib.d video.d -of=kernel.o
 ld.lld -T linker.ld boot.o kernel.o -o kernel.elf
+
+rm -rf *.o
