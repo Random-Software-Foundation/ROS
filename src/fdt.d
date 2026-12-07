@@ -14,6 +14,8 @@ enum uint FDT_PROP       = 0x00000003;
 enum uint FDT_NOP        = 0x00000004;
 enum uint FDT_END        = 0x00000009;
 
+extern(C):
+
 extern(C) struct FTB_HEADER{
     uint MAGIC;
     uint SIZE;
@@ -277,9 +279,82 @@ PAIRS!(void *) fetch_memory_map(void *DEVICE_TREE_POINTER){
     return ret;
 }
 
-DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
+PAIRS!(size_t) get_address_size_and_size_cells(void *DEVICE_TREE_POINTER){
+    uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
     char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+
+    PAIRS!(size_t) ret;
+    size_t address_cells = 2;
+    size_t size_cells = 1;
+
     size_t offset = 0;
+    size_t depth = 0;
+
+    if(SWAP(tree[0]) != FDT_BEGIN_NODE){
+        PANIC("FDT tree is not treeing");
+    }
+    for(; offset<SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).STRUCTURE_SIZE)/uint.sizeof; offset++){
+        switch(SWAP(tree[offset])){
+            case FDT_END:
+                goto leave;
+            case FDT_END_NODE:
+                depth--;
+                if(depth == 0){
+                    goto leave;
+                }
+                break;
+            case FDT_BEGIN_NODE:
+                depth++;
+                offset++;
+
+                char *s = cast(char *)(&tree[offset]);
+                size_t length = strlen(s) + 1;
+
+                offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                offset--;
+                break;
+            case FDT_NOP:
+                break;
+            case FDT_PROP:
+                //check length
+                offset++;
+                size_t length = SWAP(tree[offset]);
+                
+                //get name offset in strings
+                offset++;
+                size_t nameoff = SWAP(tree[offset]);
+
+                offset++;
+                if(depth == 1 && !strcmp(&str_holdings[nameoff], cast(char *)"#address-cells")){
+                    address_cells = SWAP(tree[offset]); 
+                }
+                else if(depth == 1 && !strcmp(&str_holdings[nameoff], cast(char *)"#size-cells")){
+                    size_cells = SWAP(tree[offset]);
+                }
+                else{
+                    char *str = cast(char *)(&tree[offset]);
+
+                    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+                    offset--;
+                }
+                //this is the other thingy
+                break;
+            default:
+                PANIC("Could not parse struct block");
+        }
+    }
+    leave:
+    ret.a = address_cells;
+    ret.b = size_cells;
+    return ret;
+}
+
+DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
+    uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
+
+    char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+    
+    PAIRS!(size_t) root_cells_info = get_address_size_and_size_cells(DEVICE_TREE_POINTER);
 
     //FDT BEGIN NODE
     if(SWAP(NODE[offset]) != FDT_BEGIN_NODE){
@@ -320,4 +395,6 @@ DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
 
     //even though there may be multiple memory segments,
     //the kernel will only take the first one that has sufficient memory usage
+
+
 }
