@@ -37,30 +37,7 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
         putstr("Identifying Hardware Threads (HART)");
         putchar('\n');
     }
-    
-    //find invalid regions in memory
-    PAIRS!(void*) *legacy_invalid_regions;
-    size_t legacy_invalid_entry_amt;
-    {
-        putstr("Checking Invalid Regions in Memory");
-        putchar('\n');
-        size_t amount = 0;
 
-        size_t offset = SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).res_mem_offset);
-        size_t *chunks = cast(size_t *)(cast(ubyte *)DEVICE_TREE_POINTER + offset);
-
-        {
-            size_t *copy = chunks;
-            for(int i = 0; !(*copy == 0 && *(copy + 1) == 0); i++){
-                amount = amount + 1;
-                copy = copy + 1;
-            }
-            amount = amount / 2;
-        }
-        legacy_invalid_regions = cast(PAIRS!(void *)*)chunks;
-        legacy_invalid_entry_amt = amount;
-    }
-    
     //display the FDT
     display_fdt_from_header(DEVICE_TREE_POINTER);
 
@@ -92,23 +69,18 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     print_uint((cast(size_t)free_ram.a + free_ram.b));
     putchar('\n');
 
-    //Display all valid and invalid regions in memory
-    {
-        putstr("Memory regions:");
+    FTD_RESMEM_ENTRY_SEGMENT *legacy_invalid_regions = get_legacy_memory(DEVICE_TREE_POINTER);
+    putstr("Reserved memory in legacy denotations: ");
+    for(size_t i = 0; cast(size_t)(SWAP(legacy_invalid_regions[i].address)) != 0 && cast(size_t)(SWAP(legacy_invalid_regions[i].size)) != 0; i++){
+        putstr("Reservation: ");
+        print_uint(i);
         putchar('\n');
-
-        if(!legacy_invalid_entry_amt){
-            putstr("None indicated by memreserve");
-            putchar('\n');
-        }
-
-        for(int i = 0; i<legacy_invalid_entry_amt; i++){
-            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a));
-            putstr(" ~ ");
-            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a) + SWAP(cast(size_t)legacy_invalid_regions[i].b));
-            putchar('\n');
-        }
+        print_uint(cast(size_t)(SWAP(legacy_invalid_regions[i].address)));
+        putstr(" ~ ");
+        print_uint((cast(size_t)SWAP(legacy_invalid_regions[i].address) + cast(size_t)SWAP(legacy_invalid_regions[i].size)));
+        putchar('\n');
     }
+    putchar('\n');
 
     putstr("OK.");
     return;

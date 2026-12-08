@@ -36,6 +36,11 @@ extern(C) struct FTB_HEADER{
     }
 }
 
+extern struct FTD_RESMEM_ENTRY_SEGMENT{
+    ulong address;
+    ulong size;
+}
+
 @system 
 void display_fdt_from_header(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
@@ -217,6 +222,7 @@ void *walk_fdt(void *DEVICE_TREE_POINTER, const char *COMPATIBLE){
     return ret;
 }
 
+//this is only for printing
 @system
 PAIRS!(void *) fetch_memory_map(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
@@ -454,3 +460,11 @@ DYNAMIC_PAIR!(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
 
     //walahi im never doing this again. But I need to get the restricted memory map; 
 }
+
+FTD_RESMEM_ENTRY_SEGMENT *get_legacy_memory(void *DEVICE_TREE_POINTER){
+    ubyte* base = cast(ubyte *)DEVICE_TREE_POINTER;
+    size_t offset = SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).res_mem_offset);
+    FTD_RESMEM_ENTRY_SEGMENT *ret = cast(FTD_RESMEM_ENTRY_SEGMENT *)(cast(size_t)base + offset);
+    return ret;
+}
+
