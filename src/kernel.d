@@ -17,7 +17,7 @@ nothrow:
 extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     putchar('\n');
 
-    putstr("Starting Kernel");
+    putstr("Starting Stage 1 Kernel");
     putchar('\n');
 
     //initialized memory
@@ -93,6 +93,10 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
 @trusted
 @live
 extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, FTD_RESMEM_ENTRY_SEGMENT *legacy_invalid_regions){
+    
+    putstr("Starting Stage 2 kernel...");
+    putchar('\n');
+
     {
         putstr("Kernel ends at: ");
         print_uint(cast(size_t)&_kernel_end);
