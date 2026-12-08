@@ -33,14 +33,14 @@ extern(C) void putstr(string str){
     return;
 }
 
-extern(C) void print_int(int num, size_t digits){
+extern(C) void print_int(int num){
     bool neg = false;
     if(num < 0){
         neg = true;
         num = num * (-1);
     }
 
-    if(num == 0 && digits != 0){
+    if(num == 0){
         return;
     }
     else{
@@ -48,7 +48,7 @@ extern(C) void print_int(int num, size_t digits){
         if(neg){
             putchar('-');
         }
-        print_int(num/10, digits + 1);
+        print_int(num/10);
         switch(r){
             case 0:
                 putchar('0');
@@ -87,13 +87,13 @@ extern(C) void print_int(int num, size_t digits){
     }
 }
 
-extern(C) void print_uint(uint num, size_t digits){
-    if(num == 0 && digits != 0){
+extern(C) void print_uint(uint num){
+    if(num == 0){
         return;
     }
     else{
         size_t r = num%10;
-        print_int(num/10, digits + 1);
+        print_uint(num/10);
         switch(r){
             case 0:
                 putchar('0');

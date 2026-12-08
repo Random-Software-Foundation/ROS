@@ -349,12 +349,16 @@ PAIRS!(size_t) get_address_size_and_size_cells(void *DEVICE_TREE_POINTER){
     return ret;
 }
 
-DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
+DYNAMIC_PAIR!(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
 
     char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
     
     PAIRS!(size_t) root_cells_info = get_address_size_and_size_cells(DEVICE_TREE_POINTER);
+    size_t address_size = root_cells_info.a;
+    size_t cell_size = root_cells_info.b; 
+
+    size_t offset = 0; 
 
     //FDT BEGIN NODE
     if(SWAP(NODE[offset]) != FDT_BEGIN_NODE){
@@ -366,7 +370,6 @@ DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
     char *readable_name = cast(char *)(&NODE[offset]);
     size_t length = strlen(readable_name) + 1;
 
-    
     offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
 
     //FDT_PROP
@@ -374,8 +377,9 @@ DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
         PANIC("Faulty memory block was given by fdt drivers");
     }
 
-    //length
     offset++;
+
+    //length
     length = SWAP(NODE[offset]);
     
     offset++;
@@ -388,13 +392,65 @@ DYNAMIC_PAIR(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
 
     //check
     bool valid_modern = memcmp(nameoff, cast(char *)"device_type", 11) == 0 && memcmp(desc, cast(char *)"memory", 6) == 0;
-    bool valid_other = memcmp(readable_name, cast(char *)"memory@", 7) == 0
+    bool valid_other = memcmp(readable_name, cast(char *)"memory@", 7) == 0;
     if(!(valid_modern || valid_other)){
-        PANIC("Faulty parameter given");
+        PANIC("Fualty memory node given (or maybe you didnt give a node at all??");
     }
+
+    if(SWAP(NODE[offset]) != FDT_PROP){
+        PANIC("Alright bro who stole my /memory 's second property");
+    }
+
+    offset++;
+    length = SWAP(NODE[offset]);
+
+    offset++;
+    nameoff = &str_holdings[SWAP(NODE[offset])];
+
+    if(strcmp(nameoff, cast(char *)"reg")){
+        PANIC("No register given in /memory.");
+    }
+
+    offset++;
 
     //even though there may be multiple memory segments,
     //the kernel will only take the first one that has sufficient memory usage
 
+    size_t minimum_size = 614400; //this mimicks the minix's total data structure size. I'm just too lazy to preallocate everything.
 
+    length = length /4; //I PRAY ON EVERYTHING THIS WORKS;
+    length = length /(address_size + cell_size); //I AM ALSO PRAYING THIS WORKS
+
+    //As my friend Eric Fan says: walahi its over (*WE* are chinese idk why *WE* saying walahi)
+    void *candidate = null;
+    size_t candidate_size = 0;
+    
+    //I have no faith in the two equations I wrote
+    //I am basically using my past assembly knowledge to VIBECODE the ENTIRE thing
+    for(int i = 0; i < length; i++){
+        ulong temp;
+        ulong temp_size;
+        for(int a = 0; a < address_size; a++){
+            temp = temp << 32;
+            temp = temp + SWAP(NODE[offset + (address_size + cell_size) * (i) + a]);
+        }
+        for(int c = 0; c < cell_size; c++){
+            temp_size = temp_size << 32;
+            temp_size = temp_size + SWAP(NODE[offset + (address_size + cell_size) * (i) + address_size + c]);
+        }
+
+        if(temp_size >= minimum_size){
+            candidate = cast(void *)(cast(size_t)temp);
+            candidate_size = cast(size_t)temp_size;
+            break;
+        }
+    }
+
+    DYNAMIC_PAIR!(void *, size_t) ret;
+    ret.a = candidate;
+    ret.b = candidate_size;
+
+    return ret;
+
+    //walahi im never doing this again. But I need to get the restricted memory map; 
 }

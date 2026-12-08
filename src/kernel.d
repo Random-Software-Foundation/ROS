@@ -28,7 +28,7 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     {
         putstr("Booted core: ");
         uint b_core = (cast(FTB_HEADER *)DEVICE_TREE_POINTER).BOOT_CPU_CORE;
-        print_int(cast(size_t)b_core, 0);
+        print_int(cast(size_t)b_core);
         putchar('\n');
     }
 
@@ -84,6 +84,14 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
         putchar('\n');
     }
 
+    //tell user where the kernel has chosen the free RAM to be at on initialization
+    DYNAMIC_PAIR!(void *, size_t) free_ram = get_memory(DEVICE_TREE_POINTER, cast(uint *)memory_map.a);
+    putstr("ROS concluded that free ram shall be taken at: ");
+    print_uint(cast(size_t)free_ram.a);
+    putstr(" ~ ");
+    print_uint((cast(size_t)free_ram.a + free_ram.b));
+    putchar('\n');
+
     //Display all valid and invalid regions in memory
     {
         putstr("Memory regions:");
@@ -95,9 +103,9 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
         }
 
         for(int i = 0; i<legacy_invalid_entry_amt; i++){
-            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a), 0);
+            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a));
             putstr(" ~ ");
-            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a) + SWAP(cast(size_t)legacy_invalid_regions[i].b), 0);
+            print_uint(SWAP(cast(size_t)legacy_invalid_regions[i].a) + SWAP(cast(size_t)legacy_invalid_regions[i].b));
             putchar('\n');
         }
     }
@@ -106,7 +114,7 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     return;
 }
 
-@safe
+@trusted
 @live
 extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, void *LEGACY_MEMORY_REGIONS, size_t LMR_AMT, void *MEMORY, void *RESERVED_MEMORY){
     PANIC("No panic :)");
