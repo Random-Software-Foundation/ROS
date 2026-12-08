@@ -81,13 +81,15 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
         putchar('\n');
     }
     putchar('\n');
-
     putstr("OK.");
+
+    kernel();
+
     return;
 }
 
 @trusted
 @live
-extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, void *LEGACY_MEMORY_REGIONS, size_t LMR_AMT, void *MEMORY, void *RESERVED_MEMORY){
+extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, FTD_RESMEM_ENTRY_SEGMENT *legacy_invalid_regions){
     PANIC("No panic :)");
 }
