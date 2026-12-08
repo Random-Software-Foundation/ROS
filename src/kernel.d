@@ -82,8 +82,9 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     }
     putchar('\n');
     putstr("OK.");
+    putchar('\n');
 
-    kernel();
+    kernel(HART_ID, DEVICE_TREE_POINTER, legacy_invalid_regions);
 
     return;
 }
