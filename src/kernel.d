@@ -8,6 +8,7 @@ import kstdlib;
 
 extern(C) extern __gshared ubyte _bss_start;
 extern(C) extern __gshared ubyte _bss_end;
+extern(C) extern __gshared ubyte _kernel_end;
 
 @nogc:
 nothrow:
@@ -92,5 +93,25 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
 @trusted
 @live
 extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, FTD_RESMEM_ENTRY_SEGMENT *legacy_invalid_regions){
+    {
+        putstr("Kernel ends at: ");
+        print_uint(cast(size_t)&_kernel_end);
+        putchar('\n');
+    }
+    
+    {
+        putstr("Device Tree Blob starts at: ");
+        
+        print_uint(cast(size_t)DEVICE_TREE_POINTER);
+        putchar('\n');
+    }
+
+    {
+        putstr("Device Tree Blob ends at: ");
+        size_t ftb_end = cast(size_t)DEVICE_TREE_POINTER + SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).SIZE);
+        print_uint(ftb_end);
+        putchar('\n');
+    }
+
     PANIC("No panic :)");
 }

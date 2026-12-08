@@ -47,4 +47,6 @@ SECTIONS
         . += 16;
         _stack_top = .;
     }
+
+    _kernel_end = .;
 }
