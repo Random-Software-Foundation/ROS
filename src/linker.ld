@@ -45,7 +45,6 @@ SECTIONS
 
         /* technically not needed but I dont trust my skills*/
         . += 16;
-        _stack_top = .;
     }
 
     _kernel_end = .;

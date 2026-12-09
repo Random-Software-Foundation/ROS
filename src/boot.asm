@@ -1,7 +1,16 @@
 .section .text.boot
 .global boot
 boot:
+    csrci sstatus, 2
     la sp, _stack_top
+
+    //in kernel mode, we must have sscratch as null
+    csrrw zero, sscratch, zero
+    la t0, trap_handler
+    csrrw t0, stvec, t0
+    mv t0, zero
+    
+
     call kernel_setup
 
 hang:

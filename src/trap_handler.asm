@@ -6,6 +6,7 @@
 
     also remember to add guard pages. Please don't redo that bullshit you did on x86
 */
+.global trap_handler
 trap_handler:
     csrrw sp, sscratch, sp
     bne sp, zero, riscv_has_no_fucking_flags_I_would_have_been_able_to_do_this_in_less_lines_fuck_you_uc_berkely
@@ -99,6 +100,9 @@ skip:
     csrrs a0, scause, zero
     csrrs a1, stval, zero
 
+    //give extra information
+    mv a2, sp
+
     call HANDLE_INTERRUPT
 
 reverse_ops:
@@ -185,7 +189,7 @@ cont:
 addi sp, sp, 144
 
 final_swap:
-    csrrw sp, sscratch sp
+    csrrw sp, sscratch, sp
     //if previous process was kernel, we have to swap back
     beq sp, zero, swap
 
