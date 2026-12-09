@@ -1,4 +1,5 @@
 import video;
+import kstdlib;
 
 extern(C):
 @nogc:
@@ -47,6 +48,7 @@ struct INTERRUPT_INFO{
 
 @system
 void HANDLE_INTERRUPT(size_t scause, size_t stval, INTERRUPT_INFO* information){
+    size_t code = scause & 0x07FFFFFFF; //we'll think about this later
     switch(scause){
         default:
             putstr("CRITICAL: THE OPERATING SYSTEM HAS ENCOUNTERED AN UNRECOVERABLE INTERRUPT\n");
@@ -198,6 +200,8 @@ void HANDLE_INTERRUPT(size_t scause, size_t stval, INTERRUPT_INFO* information){
             putstr("SSCRATCH: ");
             print_uint(information.sscratch);
             putchar('\n');
+
+            PANIC("Unrecoverable interrupt passed");
 
             break;
     }

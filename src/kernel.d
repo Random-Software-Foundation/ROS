@@ -117,5 +117,15 @@ extern(C) void kernel(size_t HART_ID, void *DEVICE_TREE_POINTER, FTD_RESMEM_ENTR
         putchar('\n');
     }
 
+    //insert funny crash
+    asm @nogc nothrow{
+        `
+            unimp
+        `
+        :
+        :
+        :;
+    }
+
     PANIC("No panic :)");
 }

@@ -67,23 +67,21 @@ what_the_fuck_man:
     //save the program stack pointer
     sw a0,      120(sp)
     csrrw a0, sscratch, a0
-    
-    //save control register
-    csrrw a0, sepc, a0
-    sw a0,      124(sp)
-    csrrw a0, sepc, a0
-
-    csrrw a0, sstatus, a0
-    sw a0,      128(sp)
-    csrrw a0, sstatus, a0
 
 //yeah you kind of see why UC berkely is my Opp. Wisconsin Maddison is more sigma because they wrote OSTEP
 skip:
-    //reidentify sscratch (im too fried to figure out where sscratch was originally saved)
+    //save sepc unconditionally
+    csrrs a0, sepc, zero
+    sw a0,      124(sp)
+
+    //save sstatus unconditionally
+    csrrs a0, sstatus, zero
+    sw a0,      128(sp)
+
+    //save sscratch and reidentify it
     //we'll save it twice
-    csrrw a0, sscratch, a0
+    csrrw a0, sscratch, zero
     sw a0,      132(sp)
-    csrrw zero, sscratch, zero
 
     /*
         probably useless, explicit move anyways
