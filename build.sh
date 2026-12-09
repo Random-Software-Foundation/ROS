@@ -5,8 +5,9 @@ ldc_flags="-betterC --mtriple=riscv32-unknown-elf -mattr=+m,+a,+f,+d,+c --reloca
 cd src
 
 clang ${clang_flags} -c boot.asm -o boot.o
+clang ${clang_flags} -c trap_handler.asm -o other.o
 ldc2 ${ldc_flags} -c kernel.d cstdlib.d video.d fdt.d kstdlib.d dstdlib.d -of=kernel.o
-ld.lld -T linker.ld boot.o kernel.o -o kernel.elf
+ld.lld -T linker.ld boot.o kernel.o other.o -o kernel.elf
 
 rm -rf *.o
 
