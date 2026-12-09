@@ -6,12 +6,13 @@ SECTIONS
 
     .text : 
     {
-        . = ALIGN(8);
+        . = ALIGN(4096);
+        . = ALIGN(8)
         KEEP(*(.text.boot))
 
         . = ALIGN(16);
         KEEP(*(.text.trap_handler))
-        
+
         *(.text)
         *(.text.*)
     }
