@@ -8,6 +8,7 @@ SECTIONS
     {
         . = ALIGN(4096);
         . = ALIGN(8)
+        _kernel_start = .;
         KEEP(*(.text.boot))
 
         . = ALIGN(16);

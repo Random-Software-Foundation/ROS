@@ -427,7 +427,6 @@ DYNAMIC_PAIR!(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
     length = length /4; //I PRAY ON EVERYTHING THIS WORKS;
     length = length /(address_size + cell_size); //I AM ALSO PRAYING THIS WORKS
 
-    //As my friend Eric Fan says: walahi its over (*WE* are chinese idk why *WE* saying walahi)
     void *candidate = null;
     size_t candidate_size = 0;
     
@@ -467,4 +466,3 @@ FTD_RESMEM_ENTRY_SEGMENT *get_legacy_memory(void *DEVICE_TREE_POINTER){
     FTD_RESMEM_ENTRY_SEGMENT *ret = cast(FTD_RESMEM_ENTRY_SEGMENT *)(cast(size_t)base + offset);
     return ret;
 }
-
