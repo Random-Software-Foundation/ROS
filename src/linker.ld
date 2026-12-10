@@ -7,7 +7,7 @@ SECTIONS
     .text : 
     {
         . = ALIGN(4096);
-        . = ALIGN(8)
+        . = ALIGN(8);
         _kernel_start = .;
         KEEP(*(.text.boot))
 

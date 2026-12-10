@@ -21,11 +21,15 @@ bool init_paging(FTB_HEADER *header){
     {
         PAIRS!(void *) type_shi = fetch_memory_map(cast(void *)header);
         memory = type_shi.a;
-        memory = type_shi.b;
+        reserved_memory = type_shi.b;
 
         legacy_reserved_memory = get_legacy_memory(void *DEVICE_TREE_POINTER);
     }
     
+    //nevermind I still have to make a walker
+    {
+
+    }
 
     return true;
 }

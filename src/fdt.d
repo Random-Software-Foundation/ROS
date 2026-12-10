@@ -1,3 +1,6 @@
+//lowkey... most of these are useless LOL.
+//I might write kfdt for stage 2 kernel.
+
 module fdt;
 
 import dstdlib;
@@ -41,6 +44,9 @@ extern struct FTD_RESMEM_ENTRY_SEGMENT{
     ulong size;
 }
 
+/*
+    This subroutine prints a device tree given a pointer to the start of a flattened device tree pointer
+*/
 @system 
 void display_fdt_from_header(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
@@ -124,6 +130,12 @@ void display_fdt_from_header(void *DEVICE_TREE_POINTER){
     return;
 }
 
+/*
+    This subroutine prints the contents of a subset of the flattened device tree on the same level
+    Does not go up a level in order to go down again. It is local
+
+    Prerequisite: given TREE pointer must point to the start of a subnode, (the FDT_BEGIN_NODE) flag 
+*/
 @system 
 void display_fdt_same_depth(void*DEVICE_TREE_POINTER, void *TREE){
     uint *tree = cast(uint *)TREE;
@@ -207,6 +219,9 @@ void display_fdt_same_depth(void*DEVICE_TREE_POINTER, void *TREE){
     return;
 }
 
+/*
+    lowkey... it does nothing
+*/
 @system
 void *walk_fdt(void *DEVICE_TREE_POINTER, const char *COMPATIBLE){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
@@ -222,7 +237,11 @@ void *walk_fdt(void *DEVICE_TREE_POINTER, const char *COMPATIBLE){
     return ret;
 }
 
-//this is only for printing
+/*
+    Given a device tree, it returns both the pointers to the start of:
+        /memory
+        /reserved-memory
+*/
 @system
 PAIRS!(void *) fetch_memory_map(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
@@ -285,6 +304,12 @@ PAIRS!(void *) fetch_memory_map(void *DEVICE_TREE_POINTER){
     return ret;
 }
 
+/*
+    Given a device tree, it returns:
+        #address-size
+        #cell-size
+    numbers
+*/
 PAIRS!(size_t) get_address_size_and_size_cells(void *DEVICE_TREE_POINTER){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
     char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
@@ -355,6 +380,11 @@ PAIRS!(size_t) get_address_size_and_size_cells(void *DEVICE_TREE_POINTER){
     return ret;
 }
 
+/*
+    Given a device tree, it returns:
+        a pointer to the physical address:
+            Points to the region of ram where it fits the heap requirements of the kernel
+*/
 DYNAMIC_PAIR!(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
     uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
 
@@ -432,6 +462,7 @@ DYNAMIC_PAIR!(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
     
     //I have no faith in the two equations I wrote
     //I am basically using my past assembly knowledge to VIBECODE the ENTIRE thing
+    //      using the chat gpt in my head
     for(int i = 0; i < length; i++){
         ulong temp;
         ulong temp_size;
@@ -460,9 +491,86 @@ DYNAMIC_PAIR!(void *, size_t) get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
     //walahi im never doing this again. But I need to get the restricted memory map; 
 }
 
+/*
+    Given a device tree, it returns:
+        a pointer to the first two numbers of reserved memory offset in the FTD header
+*/
 FTD_RESMEM_ENTRY_SEGMENT *get_legacy_memory(void *DEVICE_TREE_POINTER){
     ubyte* base = cast(ubyte *)DEVICE_TREE_POINTER;
     size_t offset = SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).res_mem_offset);
     FTD_RESMEM_ENTRY_SEGMENT *ret = cast(FTD_RESMEM_ENTRY_SEGMENT *)(cast(size_t)base + offset);
     return ret;
+}
+
+
+/*
+    A derrivation of get_memory, returns:
+        a pointer to the a pointer to a pair: (base address, offset): size_t, size_t 
+            that describes the region of ram that is free
+*/
+void *get_memory(void *DEVICE_TREE_POINTER, uint *NODE){
+    uint *tree = cast(uint *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).structure_offset));
+
+    char *str_holdings = cast(char *)(cast(ubyte*)(DEVICE_TREE_POINTER)+ SWAP((cast(FTB_HEADER *)DEVICE_TREE_POINTER).strings_offset));
+    
+    PAIRS!(size_t) root_cells_info = get_address_size_and_size_cells(DEVICE_TREE_POINTER);
+    size_t address_size = root_cells_info.a;
+    size_t cell_size = root_cells_info.b; 
+
+    size_t offset = 0; 
+
+    //FDT BEGIN NODE
+    if(SWAP(NODE[offset]) != FDT_BEGIN_NODE){
+        PANIC("Memory given wasn't valid!");
+    }
+
+    //expects memory@ or ddr@ or some variant
+    offset = offset + 1;
+    char *readable_name = cast(char *)(&NODE[offset]);
+    size_t length = strlen(readable_name) + 1;
+
+    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+
+    //FDT_PROP
+    if(SWAP(NODE[offset]) != FDT_PROP){
+        PANIC("Faulty memory block was given by fdt drivers");
+    }
+
+    offset++;
+
+    //length
+    length = SWAP(NODE[offset]);
+    
+    offset++;
+
+    char* nameoff = &str_holdings[SWAP(NODE[offset])];
+
+    offset++;
+    char *desc = cast(char *)(&NODE[offset]);
+    offset = offset + length/(uint.sizeof) + ((length%(uint.sizeof)) != 0) * 1;
+
+    //check
+    bool valid_modern = memcmp(nameoff, cast(char *)"device_type", 11) == 0 && memcmp(desc, cast(char *)"memory", 6) == 0;
+    bool valid_other = memcmp(readable_name, cast(char *)"memory@", 7) == 0;
+    if(!(valid_modern || valid_other)){
+        PANIC("Fualty memory node given (or maybe you didnt give a node at all??");
+    }
+
+    if(SWAP(NODE[offset]) != FDT_PROP){
+        PANIC("Alright bro who stole my /memory 's second property");
+    }
+
+    offset++;
+    length = SWAP(NODE[offset]);
+
+    offset++;
+    nameoff = &str_holdings[SWAP(NODE[offset])];
+
+    if(strcmp(nameoff, cast(char *)"reg")){
+        PANIC("No register given in /memory.");
+    }
+
+    offset++;
+
+    return cast(void *)(&NODE[offset]);
 }
