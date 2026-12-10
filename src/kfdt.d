@@ -48,13 +48,13 @@ extern(C) __gshared void *FDT_STRING;
 extern(C) __gshared void *FDT_OFF_MEM_RSVMAP;
 extern(C) __gshared void *FDT_ENDS; //added an S because of variable conflict.
 
-extern(C) __gshared size_t address-cells;
+extern(C) __gshared size_t address_cells;
 extern(C) __gshared size_t size_cells;
 extern(C) __gshared char* model;
 extern(C) __gshared char* compatible;
 
-//this one is a a thread local variable because I dont want threads fighting over access
-extern(C) uint *fdt_pointer;
+//todo: make this thread local
+extern(C) __gshared uint *fdt_pointer;
 
 @trusted
 void init_fdt(FDT_HEADER *entry){
@@ -66,7 +66,7 @@ void init_fdt(FDT_HEADER *entry){
     FDT_OFF_MEM_RSVMAP = cast(void *)(cast(ubyte *)entry + SWAP(entry.res_mem_offset));
     FDT_ENDS = cast(void *)(cast(ubyte *)entry + SWAP(entry.SIZE) + 1);
 
-    fdt_pointer = FDT_START;
+    fdt_pointer = cast(uint *)FDT_START;
     
     fdt_sanity();
 
@@ -94,7 +94,7 @@ size_t get_address_cells(){
     bool found = false;
     size_t offset = 2;
 
-    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
         if(SWAP(temporary[offset]) == FDT_PROP){
             offset++;
             size_t length = SWAP(temporary[offset]);
@@ -102,7 +102,7 @@ size_t get_address_cells(){
             offset++;
             size_t nameoff = SWAP(temporary[offset]);
 
-            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "#address-cells")){
+            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"#address-cells")){
                 found = true;
                 offset++;
                 address_cells = temporary[offset + 1];
@@ -132,7 +132,7 @@ size_t get_size_cells(){
     bool found = false;
     size_t offset = 2;
 
-    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
         if(SWAP(temporary[offset]) == FDT_PROP){
             offset++;
             size_t length = SWAP(temporary[offset]);
@@ -140,7 +140,7 @@ size_t get_size_cells(){
             offset++;
             size_t nameoff = SWAP(temporary[offset]);
 
-            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "#size-cells")){
+            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"#size-cells")){
                 found = true;
                 offset++;
                 size_cells = temporary[offset + 1];
@@ -155,7 +155,7 @@ size_t get_size_cells(){
 
     leave:
     if(found == false){
-        PANIC("Could not find #address-cells in ftd root during initalization");
+        PANIC("Could not find #size-cells in ftd root during initalization");
     }
 
     return size_cells;
@@ -170,7 +170,7 @@ char *get_device_model(){
     bool found = false;
     size_t offset = 2;
 
-    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
         if(SWAP(temporary[offset]) == FDT_PROP){
             offset++;
             size_t length = SWAP(temporary[offset]);
@@ -178,10 +178,10 @@ char *get_device_model(){
             offset++;
             size_t nameoff = SWAP(temporary[offset]);
 
-            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "model")){
+            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"model")){
                 found = true;
                 offset++;
-                model_name = temporary[offset + 1];
+                model_name = cast(char *)(&(temporary)[offset + 1]);
                 goto leave;
             }
             
@@ -192,7 +192,7 @@ char *get_device_model(){
 
     leave:
     if(found == false){
-        PANIC("Could not find #address-cells in ftd root during initalization");
+        PANIC("Could not find model name in ftd root during initalization");
     }
 
     return model_name;
@@ -207,7 +207,7 @@ char *get_model_compatibles(){
     bool found = false;
     size_t offset = 2;
 
-    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
         if(SWAP(temporary[offset]) == FDT_PROP){
             offset++;
             size_t length = SWAP(temporary[offset]);
@@ -215,10 +215,10 @@ char *get_model_compatibles(){
             offset++;
             size_t nameoff = SWAP(temporary[offset]);
 
-            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "compatible")){
+            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"compatible")){
                 found = true;
                 offset++;
-                compatible = temporary[offset + 1];
+                compatible = cast(char *)(&(temporary)[offset + 1]);
                 goto leave;
             }
             
@@ -229,7 +229,7 @@ char *get_model_compatibles(){
 
     leave:
     if(found == false){
-        PANIC("Could not find #address-cells in ftd root during initalization");
+        PANIC("Could not find compatible string in ftd root during initalization");
     }
 
     return compatible;
@@ -278,30 +278,25 @@ size_t get_fdt_size(){
 //this is a basic sanity check. Someone who is more familiar with fdt trees can rewrite this if they want.
 @trusted
 void fdt_sanity(){
-    if(FDT_ENDS - FDT_START != (cast(FDT_HEADER *)FDT_START).SIZE + 1){
-        goto start_panicking;
+    uint* temporary = cast(uint *)FDT_START;
+
+    if(FDT_ENDS - FDT_START != (cast(FDT_HEADER *)FDT_START).SIZE){
+        PANIC("Invalid FTD header has an invalid size\n");
     }
 
-    if(FDT_START[0] != FDT_BEGIN_NODE){
-        goto start_panicking;
+    if(temporary[0] != FDT_BEGIN_NODE){
+        PANIC("Invalid FDT header does not begin on FDT start\n");
     }
 
-    if(FDT_START[1] != 0){
-        goto start_panicking;
-    }
-
-    if(FDT_START[2] != FDT_PROP){
-        goto start_panicking;
+    if(temporary[1] != 0){
+        PANIC("Invalid FDT header is not null on root name\n");
     }
 
     if(*(cast(uint *)(cast(ubyte *)FDT_ENDS - 4)) != FDT_END){
-        goto start_panicking;
+        PANIC("FTD header does not end in FTD_END\n");
     }
 
     return;
-
-    start_panicking:
-        PANIC("Invalid FDT header given during boot.");
 }
 
 /*
