@@ -73,6 +73,26 @@ size_t get_fdt_end(){
     return cast(size_t) FDT_ENDS;
 }
 
+@trusted
+void *get_fdt_struct(){
+    return FDT_STRUCT;
+}
+
+@trusted
+void *get_fdt_strings(){
+    return FDT_STRING;
+}
+
+@trusted
+void *get_fdt_legacy_reserved_memory(){
+    return FDT_OFF_MEM_RSVMAP;
+}
+
+@trusted
+size_t get_fdt_size(){
+    return FDT_ENDS - FDT_START;
+}
+
 //Checks if the FDT was set up properly
 @trusted
 void fdt_sanity(){
