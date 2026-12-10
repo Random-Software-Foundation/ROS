@@ -39,11 +39,22 @@ extern(C) struct FDT_HEADER{
     }
 }
 
+//These are global variables.
+//They are here because I only want to implement them once
+//and probably need to be continuously modified over and over again
 extern(C) __gshared void *FDT_START;
 extern(C) __gshared void *FDT_STRUCT;
 extern(C) __gshared void *FDT_STRING;
 extern(C) __gshared void *FDT_OFF_MEM_RSVMAP;
-extern(C) __gshared void *FDT_ENDS; //added an S because of variable conflict. FUCK
+extern(C) __gshared void *FDT_ENDS; //added an S because of variable conflict.
+
+extern(C) __gshared size_t address-cells;
+extern(C) __gshared size_t size_cells;
+extern(C) __gshared char* model;
+extern(C) __gshared char* compatible;
+
+//this one is a a thread local variable because I dont want threads fighting over access
+extern(C) uint *fdt_pointer;
 
 @trusted
 void init_fdt(FDT_HEADER *entry){
@@ -54,11 +65,181 @@ void init_fdt(FDT_HEADER *entry){
     FDT_STRING = cast(void *)((cast(ubyte *)entry) + SWAP(entry.strings_offset));
     FDT_OFF_MEM_RSVMAP = cast(void *)(cast(ubyte *)entry + SWAP(entry.res_mem_offset));
     FDT_ENDS = cast(void *)(cast(ubyte *)entry + SWAP(entry.SIZE) + 1);
+
+    fdt_pointer = FDT_START;
     
     fdt_sanity();
 
+    size_t ac = get_address_cells();
+    size_t sc = get_size_cells();
+    char * md = get_device_model(); 
+    char * cp = get_model_compatibles();
+
     return;
 }
+
+/*
+
+    ROOT ACCESSING FUNCTIONS
+    does not modify fdt_pointer
+
+*/
+
+size_t get_address_cells(){
+    uint* temporary = cast(uint *)FDT_START;
+    
+    size_t address_cells = 1;
+
+    //root properties starts at offset 2
+    bool found = false;
+    size_t offset = 2;
+
+    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+        if(SWAP(temporary[offset]) == FDT_PROP){
+            offset++;
+            size_t length = SWAP(temporary[offset]);
+            
+            offset++;
+            size_t nameoff = SWAP(temporary[offset]);
+
+            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "#address-cells")){
+                found = true;
+                offset++;
+                address_cells = temporary[offset + 1];
+                goto leave;
+            }
+            else{
+                offset = offset + (length / 4) + (length%4 > 0) * 1;
+                offset--;
+            }
+        }
+    }
+
+    leave:
+    if(found == false){
+        PANIC("Could not find #address-cells in ftd root during initalization");
+    }
+
+    return address_cells;
+}
+
+size_t get_size_cells(){
+    uint* temporary = cast(uint *)FDT_START;
+    
+    size_t size_cells = 1;
+
+    //root properties starts at offset 2
+    bool found = false;
+    size_t offset = 2;
+
+    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+        if(SWAP(temporary[offset]) == FDT_PROP){
+            offset++;
+            size_t length = SWAP(temporary[offset]);
+            
+            offset++;
+            size_t nameoff = SWAP(temporary[offset]);
+
+            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "#size-cells")){
+                found = true;
+                offset++;
+                size_cells = temporary[offset + 1];
+                goto leave;
+            }
+            else{
+                offset = offset + (length / 4) + (length%4 > 0) * 1;
+                offset--;
+            }
+        }
+    }
+
+    leave:
+    if(found == false){
+        PANIC("Could not find #address-cells in ftd root during initalization");
+    }
+
+    return size_cells;
+}
+
+char *get_device_model(){
+    uint* temporary = cast(uint *)FDT_START;
+    
+    char *model_name = null;
+
+    //root properties starts at offset 2
+    bool found = false;
+    size_t offset = 2;
+
+    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+        if(SWAP(temporary[offset]) == FDT_PROP){
+            offset++;
+            size_t length = SWAP(temporary[offset]);
+            
+            offset++;
+            size_t nameoff = SWAP(temporary[offset]);
+
+            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "model")){
+                found = true;
+                offset++;
+                model_name = temporary[offset + 1];
+                goto leave;
+            }
+            
+            offset = offset + (length / 4) + (length%4 > 0) * 1;
+            offset--;
+        }
+    }
+
+    leave:
+    if(found == false){
+        PANIC("Could not find #address-cells in ftd root during initalization");
+    }
+
+    return model_name;
+}
+
+char *get_model_compatibles(){
+    uint* temporary = cast(uint *)FDT_START;
+    
+    char *compatible = null;
+
+    //root properties starts at offset 2
+    bool found = false;
+    size_t offset = 2;
+
+    for(; (cast(uint *)FDT_START)[offset] != FDT_BEGIN_NODE; offset++){
+        if(SWAP(temporary[offset]) == FDT_PROP){
+            offset++;
+            size_t length = SWAP(temporary[offset]);
+            
+            offset++;
+            size_t nameoff = SWAP(temporary[offset]);
+
+            if(!strcmp((cast(char *)&FDT_STRING)[nameoff], "compatible")){
+                found = true;
+                offset++;
+                compatible = temporary[offset + 1];
+                goto leave;
+            }
+            
+            offset = offset + (length / 4) + (length%4 > 0) * 1;
+            offset--;
+        }
+    }
+
+    leave:
+    if(found == false){
+        PANIC("Could not find #address-cells in ftd root during initalization");
+    }
+
+    return compatible;
+}
+
+/*
+
+    BASIC PROPERTY ACCESSING FUNCTIONS
+
+*/
 
 //literally what it looks like: get the start of FDT_START;
 @trusted
@@ -94,10 +275,70 @@ size_t get_fdt_size(){
 }
 
 //Checks if the FDT was set up properly
+//this is a basic sanity check. Someone who is more familiar with fdt trees can rewrite this if they want.
 @trusted
 void fdt_sanity(){
     if(FDT_ENDS - FDT_START != (cast(FDT_HEADER *)FDT_START).SIZE + 1){
-        PANIC("Invalid FDT header given during boot.");
+        goto start_panicking;
     }
+
+    if(FDT_START[0] != FDT_BEGIN_NODE){
+        goto start_panicking;
+    }
+
+    if(FDT_START[1] != 0){
+        goto start_panicking;
+    }
+
+    if(FDT_START[2] != FDT_PROP){
+        goto start_panicking;
+    }
+
+    if(*(cast(uint *)(cast(ubyte *)FDT_ENDS - 4)) != FDT_END){
+        goto start_panicking;
+    }
+
+    return;
+
+    start_panicking:
+        PANIC("Invalid FDT header given during boot.");
+}
+
+/*
+
+    Traversal functions.
+    Updates fdt_pointer;
+
+*/
+
+void next_fdt_token(){
     return;
 }
+
+void next_fdt_node(){
+    return;
+}
+
+void get_fdt_node_name(){
+    return;
+}
+
+void find_fdt_node(){
+    return;
+}
+
+void get_fdt_parent_node(){
+    return;
+}
+
+void get_fdt_child_node(){
+    return;
+}
+
+/*
+
+    Property functions. Also very unsigmatic
+    Does not modify fdt_pointer
+
+*/
+
