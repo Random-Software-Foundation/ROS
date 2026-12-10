@@ -9,7 +9,7 @@ extern(C):
 @nogc:
 nothrow:
 
-extern __gshared ubyte _kernel_start;
+extern(C) __gshared ubyte _kernel_start;
 
 bool init_paging(FTB_HEADER *header){
     //lessgoooo
