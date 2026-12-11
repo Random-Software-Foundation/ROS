@@ -1,3 +1,25 @@
+/*
+    Notes: (Mainly for me, im lowkey fried)
+
+    FDT struct nodes look like this conceptually
+
+    <- no FDT start symbol, starts with FDT_BEGIN_NODE
+    FDT_BEGIN_NODE
+        node name (null terminated, padded to be in 4s)
+        FDT_NODE_PROP
+            PROPERTY_LENGTH
+            PROPERTY_NAME_OFFSET
+            PROPERTY_VALUES (padded to be in 4s)
+        //maybe more property nodes
+
+        FDT_BEGIN_NODE <- child nodes here
+            ...
+        FDT_END_NODE
+
+    FDT_END_NODE
+    FDT_END <- this is the end of the entire tree
+*/
+
 module kfdt;
 
 import cstdlib;
@@ -15,9 +37,7 @@ enum uint FDT_PROP       = 0x00000003;
 enum uint FDT_NOP        = 0x00000004;
 enum uint FDT_END        = 0x00000009;
 
-extern(C):
-
-extern(C) struct FDT_HEADER{
+struct FDT_HEADER{
     uint MAGIC;
     uint SIZE;
     uint structure_offset;
@@ -301,6 +321,31 @@ void fdt_sanity(){
     return;
 }
 
+/*
+    Gets /memory
+*/
+void *get_fdt_memory(){
+    return null;
+}
+
+/*
+    Gets off_mem_rsvmap
+*/
+void *get_fdt_rsvmap(){
+    return null;
+}
+
+/*
+    Gets /reserved-memory
+*/
+void *get_fdt_reserved_memory(){
+    return null;
+}
+
+
+/*
+    the super unsigma function.
+*/
 @trusted
 void *unflatten(){
     return null;
