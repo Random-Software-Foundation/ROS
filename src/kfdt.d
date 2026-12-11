@@ -3,6 +3,7 @@ module kfdt;
 import cstdlib;
 import dstdlib;
 import kstdlib;
+import video;
 
 extern(C):
 @nogc:
@@ -60,11 +61,12 @@ extern(C) __gshared uint *fdt_pointer;
 void init_fdt(FDT_HEADER *entry){
     entry.verify();
 
-    FDT_START = cast(void *)entry;
-    FDT_STRUCT = cast(void *)(cast(ubyte *)entry + SWAP(entry.structure_offset));
-    FDT_STRING = cast(void *)((cast(ubyte *)entry) + SWAP(entry.strings_offset));
-    FDT_OFF_MEM_RSVMAP = cast(void *)(cast(ubyte *)entry + SWAP(entry.res_mem_offset));
-    FDT_ENDS = cast(void *)(cast(ubyte *)entry + SWAP(entry.SIZE) + 1);
+    FDT_START           = cast(void *)           entry;
+    FDT_STRUCT          = cast(void *)           (cast(ubyte *)entry + SWAP(entry.structure_offset));
+    FDT_STRING          = cast(void *)           (cast(ubyte *)entry + SWAP(entry.strings_offset));
+    FDT_OFF_MEM_RSVMAP  = cast(void *)           (cast(ubyte *)entry + SWAP(entry.res_mem_offset));
+    //not obvious, but this points to the byte AFTER the FDT
+    FDT_ENDS            = cast(void *)           (cast(ubyte *)entry + SWAP(entry.SIZE) + 1);
 
     fdt_pointer = cast(uint *)FDT_START;
     
@@ -271,7 +273,7 @@ void *get_fdt_legacy_reserved_memory(){
 
 @trusted
 size_t get_fdt_size(){
-    return FDT_ENDS - FDT_START;
+    return cast(size_t)FDT_ENDS - cast(size_t)FDT_START;
 }
 
 //Checks if the FDT was set up properly
@@ -280,60 +282,26 @@ size_t get_fdt_size(){
 void fdt_sanity(){
     uint* temporary = cast(uint *)FDT_START;
 
-    if(FDT_ENDS - FDT_START != (cast(FDT_HEADER *)FDT_START).SIZE){
+    if(cast(size_t)FDT_ENDS - cast(size_t)FDT_START != SWAP((cast(FDT_HEADER *)FDT_START).SIZE) + 1){
         PANIC("Invalid FTD header has an invalid size\n");
     }
 
-    if(temporary[0] != FDT_BEGIN_NODE){
+    if(SWAP(temporary[0]) != FDT_BEGIN_NODE){
         PANIC("Invalid FDT header does not begin on FDT start\n");
     }
 
-    if(temporary[1] != 0){
+    if(SWAP(temporary[1]) != 0){
         PANIC("Invalid FDT header is not null on root name\n");
     }
 
-    if(*(cast(uint *)(cast(ubyte *)FDT_ENDS - 4)) != FDT_END){
+    if(SWAP(*(cast(uint *)(cast(ubyte *)FDT_ENDS - 4))) != FDT_END){
         PANIC("FTD header does not end in FTD_END\n");
     }
 
     return;
 }
 
-/*
-
-    Traversal functions.
-    Updates fdt_pointer;
-
-*/
-
-void next_fdt_token(){
-    return;
-}
-
-void next_fdt_node(){
-    return;
-}
-
-void get_fdt_node_name(){
-    return;
-}
-
-void find_fdt_node(){
-    return;
-}
-
-void get_fdt_parent_node(){
-    return;
-}
-
-void get_fdt_child_node(){
-    return;
-}
-
-/*
-
-    Property functions. Also very unsigmatic
-    Does not modify fdt_pointer
-
-*/
-
+@trusted
+void *unflatten(){
+    return null;
+} 

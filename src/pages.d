@@ -9,7 +9,8 @@ extern(C):
 @nogc:
 nothrow:
 
-extern(C) __gshared ubyte _kernel_start;
+__gshared const size_t page_count = 0x20;
+__gshared ubyte _kernel_start;
 
 bool init_paging(FTB_HEADER *header){
     //lessgoooo
@@ -37,7 +38,7 @@ bool init_paging(FTB_HEADER *header){
 
 //in our bitmap, we will enforce that the page table is in reverse big endian. 
 //That means that each bit essentially from the left represents an offset relative to its offset in code
-size_t find_free_page(ubyte *bitmap, size_t page_count){
+size_t find_free_page(ubyte *bitmap){
     size_t cycles;
     size_t offset;
 
