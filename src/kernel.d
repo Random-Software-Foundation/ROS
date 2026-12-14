@@ -7,10 +7,6 @@ import kfdt;
 import dstdlib;
 import kstdlib;
 
-extern(C) extern __gshared ubyte _bss_start;
-extern(C) extern __gshared ubyte _bss_end;
-extern(C) extern __gshared ubyte _kernel_end;
-
 @nogc:
 nothrow:
 

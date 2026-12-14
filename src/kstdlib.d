@@ -5,6 +5,21 @@ import ldc.attributes;
 
 @nogc:
 nothrow:
+extern(C):
+
+extern __gshared ubyte _bss_start;
+extern __gshared ubyte _bss_end;
+extern __gshared ubyte _kernel_end;
+
+
+extern __gshared ubyte _fdt_memory_start;
+extern __gshared ubyte _fdt_memory_end;
+
+extern __gshared ubyte _fdt_reserved_memory_start;
+extern __gshared ubyte _fdt_reserved_memory_end;
+
+extern __gshared ubyte _fdt_memory_offset_start;
+extern __gshared ubyte _fdt_memory_offset_end;
 
 @system
 extern(C) noreturn PANIC(string msg){

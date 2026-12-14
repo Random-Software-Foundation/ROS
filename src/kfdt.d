@@ -301,16 +301,17 @@ size_t get_fdt_size(){
 @trusted
 void fdt_sanity(){
     uint* temporary = cast(uint *)FDT_START;
+    uint* tree = cast(uint *)((cast(ubyte *)FDT_START)[SWAP((cast(FDT_HEADER *)FDT_START).structure_offset)]);
 
     if(cast(size_t)FDT_ENDS - cast(size_t)FDT_START != SWAP((cast(FDT_HEADER *)FDT_START).SIZE) + 1){
         PANIC("Invalid FTD header has an invalid size\n");
     }
 
-    if(SWAP(temporary[0]) != FDT_BEGIN_NODE){
+    if(SWAP(tree[0]) != FDT_BEGIN_NODE){
         PANIC("Invalid FDT header does not begin on FDT start\n");
     }
 
-    if(SWAP(temporary[1]) != 0){
+    if(SWAP(tree[1]) != 0){
         PANIC("Invalid FDT header is not null on root name\n");
     }
 
@@ -321,25 +322,8 @@ void fdt_sanity(){
     return;
 }
 
-/*
-    Gets /memory
-*/
-void *get_fdt_memory(){
-    return null;
-}
-
-/*
-    Gets off_mem_rsvmap
-*/
-void *get_fdt_rsvmap(){
-    return null;
-}
-
-/*
-    Gets /reserved-memory
-*/
-void *get_fdt_reserved_memory(){
-    return null;
+void initialize_fdt_info(){
+    return;
 }
 
 
