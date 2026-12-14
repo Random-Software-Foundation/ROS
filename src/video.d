@@ -8,6 +8,7 @@ import kstdlib;
 @system:
 @nogc:
 nothrow:
+@live:
 
 extern(C) void putchar(char ch){
     create_exception(cast(size_t)ch, 0,0,0,0,0,0,1);

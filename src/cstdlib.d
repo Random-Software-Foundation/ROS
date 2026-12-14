@@ -4,6 +4,7 @@ module cstdlib;
 @system:
 nothrow:
 extern(C):
+@live:
 
 extern(C) void *memcpy(void *dest, void *source, size_t n){
     for(size_t i = 0; i<n; i++){

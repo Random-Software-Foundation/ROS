@@ -30,6 +30,7 @@ import video;
 extern(C):
 @nogc:
 nothrow:
+@live:
 
 enum uint FDT_BEGIN_NODE = 0x00000001;
 enum uint FDT_END_NODE   = 0x00000002;

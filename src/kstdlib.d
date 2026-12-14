@@ -6,6 +6,7 @@ import ldc.attributes;
 @nogc:
 nothrow:
 extern(C):
+@live:
 
 extern __gshared ubyte _bss_start;
 extern __gshared ubyte _bss_end;

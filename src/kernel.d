@@ -9,6 +9,7 @@ import kstdlib;
 
 @nogc:
 nothrow:
+@live:
 
 @system
 extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){

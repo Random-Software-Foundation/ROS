@@ -1,6 +1,6 @@
 clang_flags="--target=riscv32-unknown-elf -mabi=ilp32 -x assembler"
 
-ldc_flags="-betterC --mtriple=riscv32-unknown-elf -mattr=+m,+a,+f,+d,+c --relocation-model=pic -boundscheck=off -mabi=ilp32"
+ldc_flags="-betterC --mtriple=riscv32-unknown-elf -preview=dip1000 -mattr=+m,+a,+f,+d,+c --relocation-model=pic -boundscheck=off -mabi=ilp32"
 
 cd src
 

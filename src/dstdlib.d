@@ -5,6 +5,8 @@ import kstdlib;
 @nogc:
 nothrow:
 extern(C):
+@live:
+
 struct PAIRS(T){
     T a;
     T b;
