@@ -7,6 +7,7 @@ import ldc.attributes;
 nothrow:
 extern(C):
 @live:
+@trusted:
 
 extern __gshared ubyte _bss_start;
 extern __gshared ubyte _bss_end;
@@ -22,8 +23,7 @@ extern __gshared ubyte _fdt_reserved_memory_end;
 extern __gshared ubyte _fdt_memory_offset_start;
 extern __gshared ubyte _fdt_memory_offset_end;
 
-@system
-extern(C) noreturn PANIC(string msg){
+noreturn PANIC(string msg){
     putstr(msg);
     for(;;){
         __asm(
@@ -32,7 +32,7 @@ extern(C) noreturn PANIC(string msg){
     }
 }
 
-@system WARNING(string msg){
+void WARNING(string msg){
     putstr(msg);
     return;
 }
@@ -42,9 +42,6 @@ struct SBI_RETURN{
     size_t value;
 };
 
-@system
-@nogc 
-nothrow 
 extern(C) SBI_RETURN create_exception(
     size_t a0,
     size_t a1,

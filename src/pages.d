@@ -6,9 +6,11 @@ import dstdlib;
 import kstdlib;
 
 extern(C):
+@trusted:
 @nogc:
 nothrow:
 @live:
+
 
 __gshared const size_t page_count = 0x20;
 __gshared ubyte _kernel_start;

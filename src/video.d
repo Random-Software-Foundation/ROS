@@ -5,17 +5,17 @@ import kernel;
 import dstdlib;
 import kstdlib;
 
-@system:
 @nogc:
 nothrow:
 @live:
 
+@trusted
 extern(C) void putchar(char ch){
     create_exception(cast(size_t)ch, 0,0,0,0,0,0,1);
     return;
 }
 
-@system
+@trusted
 extern(C) size_t puts(const char *str){
     size_t index = 0;
     while(str[index] != 0x00){
@@ -26,7 +26,7 @@ extern(C) size_t puts(const char *str){
     return index;
 }
 
-@system
+@trusted
 extern(C) void putstr(string str){
     for(size_t i = 0; i < str.length; i++){
         putchar(str[i]);
@@ -34,6 +34,7 @@ extern(C) void putstr(string str){
     return;
 }
 
+@safe
 extern(C) void print_int(int num){
     bool neg = false;
     if(num < 0){
@@ -88,6 +89,7 @@ extern(C) void print_int(int num){
     }
 }
 
+@safe
 extern(C) void print_uint(uint num){
     if(num == 0){
         return;
