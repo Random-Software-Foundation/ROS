@@ -52,7 +52,7 @@ void HANDLE_INTERRUPT(size_t scause, size_t stval, INTERRUPT_INFO* information){
     switch(scause){
         default:
             putstr("CRITICAL: THE OPERATING SYSTEM HAS ENCOUNTERED AN UNRECOVERABLE INTERRUPT\n");
-            putstr("Cause number: ");
+            putstr("SCAUSE: ");
             print_uint(scause);
             putchar('\n');
 
@@ -201,7 +201,7 @@ void HANDLE_INTERRUPT(size_t scause, size_t stval, INTERRUPT_INFO* information){
             print_uint(information.sscratch);
             putchar('\n');
 
-            PANIC("Unrecoverable interrupt passed");
+            PANIC("Unrecoverable interrupt passed\n");
 
             break;
     }

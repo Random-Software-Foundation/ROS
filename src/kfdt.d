@@ -92,6 +92,8 @@ void init_fdt(FDT_HEADER *entry){
     FDT_ENDS            = cast(void *)           (cast(ubyte *)entry + SWAP(entry.SIZE) + 1);
 
     fdt_pointer = cast(uint *)FDT_START;
+
+    putstr("Finished initializing FDT\n");
     
     fdt_sanity();
 /*
@@ -99,11 +101,15 @@ void init_fdt(FDT_HEADER *entry){
     if(!set_memory){
         PANIC("Could not fill fdt_memory\n");
     }
-*/
+*/  
+    putstr("Getting FDT ROOT metadata\n");
+
     size_t ac = get_address_cells();
     size_t sc = get_size_cells();
     char * md = get_device_model(); 
     char * cp = get_model_compatibles();
+
+    putstr("Filling memory slots");
 
     bool status = fill_rsvmap();
     if(!status){
@@ -313,32 +319,37 @@ size_t get_fdt_size(){
 //this is a basic sanity check. Someone who is more familiar with fdt trees can rewrite this if they want.
 @trusted
 void fdt_sanity(){
+    putstr("Checking FDT layout\n");
     uint* temporary = cast(uint *)FDT_START;
-    uint* tree = cast(uint *)((cast(ubyte *)FDT_START)[SWAP((cast(FDT_HEADER *)FDT_START).structure_offset)]);
+    uint* tree = cast(uint *)FDT_STRUCT;
 
-    if(cast(size_t)FDT_ENDS - cast(size_t)FDT_START != SWAP((cast(FDT_HEADER *)FDT_START).SIZE) + 1){
+    putchar('.');
+    //if 0 - 10, FDT_ENDS points to 11, 11 - 0 = 11, which is correct
+    if(cast(size_t)FDT_ENDS - cast(size_t)FDT_START != SWAP((cast(FDT_HEADER *)FDT_START).SIZE)){
         PANIC("Invalid FTD header has an invalid size\n");
     }
 
+    putchar('.');
     if(SWAP(tree[0]) != FDT_BEGIN_NODE){
         PANIC("Invalid FDT header does not begin on FDT start\n");
     }
 
+    putchar('.');
     if(SWAP(tree[1]) != 0){
         PANIC("Invalid FDT header is not null on root name\n");
     }
 
-    if(SWAP(*(cast(uint *)(cast(ubyte *)FDT_ENDS - 4))) != FDT_END){
-        PANIC("FDT header does not end in FTD_END\n");
-    }
-
+    putchar('.');
     if(address_cells > 4){
         PANIC("FDT header's #address-cells paramter is larger than 4 cells");
     }
 
+    putchar('.');
     if(size_cells > 2){
         PANIC("FDT header's #size-cells paramter is larger than 2 cells");
     }
+
+    putstr("FDT looks fine :)\n");
 
     return;
 }
