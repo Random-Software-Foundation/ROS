@@ -75,6 +75,8 @@ extern(C) __gshared size_t size_cells;
 extern(C) __gshared char* model;
 extern(C) __gshared char* compatible;
 
+extern(C) __gshared size_t num_rsvpmap_entries;
+
 //todo: make this thread local
 extern(C) __gshared uint *fdt_pointer;
 
@@ -92,11 +94,21 @@ void init_fdt(FDT_HEADER *entry){
     fdt_pointer = cast(uint *)FDT_START;
     
     fdt_sanity();
-
+/*
+    bool set_memory = fill_usable_memory();
+    if(!set_memory){
+        PANIC("Could not fill fdt_memory\n");
+    }
+*/
     size_t ac = get_address_cells();
     size_t sc = get_size_cells();
     char * md = get_device_model(); 
     char * cp = get_model_compatibles();
+
+    bool status = fill_rsvmap();
+    if(!status){
+        PANIC("Invalid reserved memory offset block");
+    }
 
     return;
 }
@@ -111,7 +123,7 @@ void init_fdt(FDT_HEADER *entry){
 size_t get_address_cells(){
     uint* temporary = cast(uint *)FDT_START;
     
-    size_t address_cells = 1;
+    size_t address_cells = 2;
 
     //root properties starts at offset 2
     bool found = false;
@@ -128,7 +140,7 @@ size_t get_address_cells(){
             if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"#address-cells")){
                 found = true;
                 offset++;
-                address_cells = temporary[offset + 1];
+                address_cells = SWAP(temporary[offset + 1]);
                 goto leave;
             }
             else{
@@ -166,7 +178,7 @@ size_t get_size_cells(){
             if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"#size-cells")){
                 found = true;
                 offset++;
-                size_cells = temporary[offset + 1];
+                size_cells = SWAP(temporary[offset + 1]);
                 goto leave;
             }
             else{
@@ -317,16 +329,47 @@ void fdt_sanity(){
     }
 
     if(SWAP(*(cast(uint *)(cast(ubyte *)FDT_ENDS - 4))) != FDT_END){
-        PANIC("FTD header does not end in FTD_END\n");
+        PANIC("FDT header does not end in FTD_END\n");
+    }
+
+    if(address_cells > 4){
+        PANIC("FDT header's #address-cells paramter is larger than 4 cells");
+    }
+
+    if(size_cells > 2){
+        PANIC("FDT header's #size-cells paramter is larger than 2 cells");
     }
 
     return;
 }
 
-void initialize_fdt_info(){
-    return;
-}
+@trusted
+bool fill_rsvmap(){
+    ulong* ptr = cast(ulong *)FDT_OFF_MEM_RSVMAP;
+    size_t offset = 0;
+    num_rsvpmap_entries = 0;
+    bool exit = false;
+    for(;!exit && num_rsvpmap_entries < kstdlib.entry_count && (&(ptr[offset]) < FDT_ENDS); num_rsvpmap_entries++){
+        size_t region = cast(size_t)(SWAP(ptr[offset]) & 0xFFFFFFFF);
+        offset++;
+        size_t size = cast(size_t)  (SWAP(ptr[offset]) & 0xFFFFFFFF);
+        offset++;
 
+        if(region == 0 && size == 0){
+            exit = true;
+        }
+        else{
+            (&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries]      = region;
+            (&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries + 1]  = size;
+        }
+    }
+
+    if(!(&(ptr[offset]) < FDT_ENDS)){
+        return false;
+    }
+
+    return true;
+}
 
 /*
     the super unsigma function.

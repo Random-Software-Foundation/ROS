@@ -13,15 +13,22 @@ extern __gshared ubyte _bss_start;
 extern __gshared ubyte _bss_end;
 extern __gshared ubyte _kernel_end;
 
+struct MEMORY_REGIONS_DESCRIPTOR{
+    void *region_start;
+    size_t size;
+}
 
-extern __gshared ubyte _fdt_memory_start;
-extern __gshared ubyte _fdt_memory_end;
+//64 entries
+const entry_count = 64;
 
-extern __gshared ubyte _fdt_reserved_memory_start;
-extern __gshared ubyte _fdt_reserved_memory_end;
+extern __gshared size_t _fdt_memory_start;
+extern __gshared size_t _fdt_memory_end;
 
-extern __gshared ubyte _fdt_memory_offset_start;
-extern __gshared ubyte _fdt_memory_offset_end;
+extern __gshared size_t _fdt_reserved_memory_start;
+extern __gshared size_t _fdt_reserved_memory_end;
+
+extern __gshared size_t _fdt_memory_offset_start;
+extern __gshared size_t _fdt_memory_offset_end;
 
 noreturn PANIC(string msg){
     putstr(msg);
