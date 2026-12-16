@@ -349,28 +349,27 @@ bool fill_rsvmap(){
     size_t offset = 0;
     num_rsvpmap_entries = 0;
     bool exit = false;
-    for(;!exit && num_rsvpmap_entries < kstdlib.entry_count && (&(ptr[offset]) < FDT_ENDS); num_rsvpmap_entries++){
-        size_t region = cast(size_t)(SWAP(ptr[offset]) & 0xFFFFFFFF);
+    for(;!exit && num_rsvpmap_entries < kstdlib.entry_count && (&(ptr[offset]) < cast(void *)(cast(uintptr_t)FDT_ENDS & -16)); num_rsvpmap_entries++){
+        ulong region = (SWAP(ptr[offset]));
         offset++;
-        size_t size = cast(size_t)  (SWAP(ptr[offset]) & 0xFFFFFFFF);
+        ulong size = (SWAP(ptr[offset]));
         offset++;
 
         if(region == 0 && size == 0){
-            exit = true;
+            break;
         }
         else{
-            (&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries]      = region;
-            (&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries + 1]  = size;
+            (cast(ulong *)&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries]      = region;
+            (cast(ulong *)&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries + 1]  = size;
         }
     }
 
-    if(!(&(ptr[offset]) < FDT_ENDS)){
+    if(!(&(ptr[offset]) <= cast(void *)(cast(uintptr_t)FDT_ENDS & -16))){
         return false;
     }
 
     return true;
 }
-
 /*
     the super unsigma function.
 */

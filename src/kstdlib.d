@@ -13,13 +13,15 @@ extern __gshared ubyte _bss_start;
 extern __gshared ubyte _bss_end;
 extern __gshared ubyte _kernel_end;
 
+alias uintptr_t = uint;
+
 struct MEMORY_REGIONS_DESCRIPTOR{
     void *region_start;
     size_t size;
 }
 
 //64 entries
-const entry_count = 64;
+const entry_count = 32;
 
 extern __gshared size_t _fdt_memory_start;
 extern __gshared size_t _fdt_memory_end;
