@@ -61,6 +61,38 @@ struct FDT_HEADER{
     }
 }
 
+struct FDT_PROPERTY{
+    extern(C):
+    @nogc:
+    nothrow:
+    @live:
+
+    uint token; //should be property
+    uint length;
+    uint nameoff;
+    uint otherstuff;
+
+    @trusted
+    bool is_property(){
+        return SWAP(token) == FDT_PROP;
+    }
+
+    @trusted
+    uint get_length(){
+        return SWAP(length);
+    }
+
+    @trusted
+    void *get_name(){
+        return cast(void *)(cast(size_t)FDT_STRING + SWAP(nameoff));
+    }
+
+    @trusted
+    ubyte *get_data(){
+        return cast(ubyte *)&otherstuff;
+    }
+}
+
 //These are global variables.
 //They are here because I only want to implement them once
 //and probably need to be continuously modified over and over again
@@ -104,10 +136,10 @@ void init_fdt(FDT_HEADER *entry){
 */  
     putstr("Getting FDT ROOT metadata\n");
 
-    size_t ac = get_address_cells();
-    size_t sc = get_size_cells();
-    char * md = get_device_model(); 
-    char * cp = get_model_compatibles();
+    address_cells = get_address_cells();
+    size_cells = get_size_cells();
+    model = null; 
+    compatible = null;
 
     putstr("Filling memory slots");
 
@@ -115,6 +147,10 @@ void init_fdt(FDT_HEADER *entry){
     if(!status){
         PANIC("Invalid reserved memory offset block");
     }
+
+    get_struct_memory();
+    get_struct_reserved_memory();
+    fill_rsvmap();
 
     return;
 }
@@ -127,7 +163,7 @@ void init_fdt(FDT_HEADER *entry){
 */
 
 size_t get_address_cells(){
-    uint* temporary = cast(uint *)FDT_START;
+    uint* temporary = cast(uint *)FDT_STRUCT;
     
     size_t address_cells = 2;
 
@@ -135,24 +171,19 @@ size_t get_address_cells(){
     bool found = false;
     size_t offset = 2;
 
-    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
+    for(; (SWAP(temporary[offset])) != FDT_BEGIN_NODE; offset++){
         if(SWAP(temporary[offset]) == FDT_PROP){
-            offset++;
-            size_t length = SWAP(temporary[offset]);
-            
-            offset++;
-            size_t nameoff = SWAP(temporary[offset]);
-
-            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"#address-cells")){
+            FDT_PROPERTY *prop = cast(FDT_PROPERTY *)(&temporary[offset]);
+            if(strcmp(prop.get_name(), cast(char *)"#address-cells") == 0){
+                address_cells = SWAP(*(cast(uint *)(prop.get_data())));
                 found = true;
-                offset++;
-                address_cells = SWAP(temporary[offset + 1]);
                 goto leave;
             }
-            else{
-                offset = offset + (length / 4) + (length%4 > 0) * 1;
-                offset--;
-            }
+
+            size_t stuff = prop.get_length;
+            stuff = 3 + (stuff / 4) +  (stuff%4 == 0 ? 0 : 1);
+            offset = offset + stuff;
+            offset--;
         }
     }
 
@@ -165,32 +196,27 @@ size_t get_address_cells(){
 }
 
 size_t get_size_cells(){
-    uint* temporary = cast(uint *)FDT_START;
+    uint* temporary = cast(uint *)FDT_STRUCT;
     
-    size_t size_cells = 1;
+    size_t size_cells = 2;
 
     //root properties starts at offset 2
     bool found = false;
     size_t offset = 2;
 
-    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
+    for(; (SWAP(temporary[offset])) != FDT_BEGIN_NODE; offset++){
         if(SWAP(temporary[offset]) == FDT_PROP){
-            offset++;
-            size_t length = SWAP(temporary[offset]);
-            
-            offset++;
-            size_t nameoff = SWAP(temporary[offset]);
-
-            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"#size-cells")){
+            FDT_PROPERTY *prop = cast(FDT_PROPERTY *)(&temporary[offset]);
+            if(strcmp(prop.get_name(), cast(char *)"#size-cells") == 0){
+                size_cells = SWAP(*(cast(uint *)(prop.get_data())));
                 found = true;
-                offset++;
-                size_cells = SWAP(temporary[offset + 1]);
                 goto leave;
             }
-            else{
-                offset = offset + (length / 4) + (length%4 > 0) * 1;
-                offset--;
-            }
+
+            size_t stuff = prop.get_length;
+            stuff = 3 + (stuff / 4) + (stuff%4 == 0 ? 0 : 1);
+            offset = offset + stuff;
+            offset--;
         }
     }
 
@@ -200,80 +226,6 @@ size_t get_size_cells(){
     }
 
     return size_cells;
-}
-
-char *get_device_model(){
-    uint* temporary = cast(uint *)FDT_START;
-    
-    char *model_name = null;
-
-    //root properties starts at offset 2
-    bool found = false;
-    size_t offset = 2;
-
-    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
-        if(SWAP(temporary[offset]) == FDT_PROP){
-            offset++;
-            size_t length = SWAP(temporary[offset]);
-            
-            offset++;
-            size_t nameoff = SWAP(temporary[offset]);
-
-            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"model")){
-                found = true;
-                offset++;
-                model_name = cast(char *)(&(temporary)[offset + 1]);
-                goto leave;
-            }
-            
-            offset = offset + (length / 4) + (length%4 > 0) * 1;
-            offset--;
-        }
-    }
-
-    leave:
-    if(found == false){
-        PANIC("Could not find model name in ftd root during initalization");
-    }
-
-    return model_name;
-}
-
-char *get_model_compatibles(){
-    uint* temporary = cast(uint *)FDT_START;
-    
-    char *compatible = null;
-
-    //root properties starts at offset 2
-    bool found = false;
-    size_t offset = 2;
-
-    for(; (cast(uint *)temporary)[offset] != FDT_BEGIN_NODE; offset++){
-        if(SWAP(temporary[offset]) == FDT_PROP){
-            offset++;
-            size_t length = SWAP(temporary[offset]);
-            
-            offset++;
-            size_t nameoff = SWAP(temporary[offset]);
-
-            if(!strcmp(&(cast(char *)FDT_STRING)[nameoff], cast(char *)"compatible")){
-                found = true;
-                offset++;
-                compatible = cast(char *)(&(temporary)[offset + 1]);
-                goto leave;
-            }
-            
-            offset = offset + (length / 4) + (length%4 > 0) * 1;
-            offset--;
-        }
-    }
-
-    leave:
-    if(found == false){
-        PANIC("Could not find compatible string in ftd root during initalization");
-    }
-
-    return compatible;
 }
 
 /*
@@ -325,7 +277,7 @@ void fdt_sanity(){
 
     putchar('.');
     //if 0 - 10, FDT_ENDS points to 11, 11 - 0 = 11, which is correct
-    if(cast(size_t)FDT_ENDS - cast(size_t)FDT_START != SWAP((cast(FDT_HEADER *)FDT_START).SIZE)){
+    if((cast(size_t)FDT_ENDS - 1) - cast(size_t)FDT_START != SWAP((cast(FDT_HEADER *)FDT_START).SIZE)){
         PANIC("Invalid FTD header has an invalid size\n");
     }
 
@@ -354,13 +306,243 @@ void fdt_sanity(){
     return;
 }
 
+/*
+    first time trying out anti-gravity
+    co-author (code-reviewer): Gemini 4 Hydrogen (High settings)
+*/
+@trusted
+bool get_struct_memory(){
+    size_t depth = 0;
+    size_t offset = 0;
+    uint *ptr = cast(uint *)FDT_STRUCT;
+
+    size_t ac = address_cells;
+    size_t sc = size_cells;
+
+    ulong *save = cast(ulong *)&_fdt_memory_start;
+    size_t entry_count = 0;
+
+    bool in_memory_node = false;
+
+    //no increment to keep things explicit
+    while(SWAP(ptr[offset]) != FDT_END){
+        switch(SWAP(ptr[offset])){
+            case FDT_BEGIN_NODE:
+                depth++;
+                offset++;
+
+                size_t node_string = strlen(cast(char *)&ptr[offset]) + 1; //my strlen does not capture null terminator
+                offset = offset + (node_string%4 == 0 ? (node_string/4) : ((node_string/4) + 1));
+                break;
+            case FDT_PROP:
+                FDT_PROPERTY *temp = cast(FDT_PROPERTY *)&ptr[offset];
+                size_t smth = temp.get_length();
+                smth = smth/4 + (smth%4 == 0 ? 0 : 1); //next property (hopefully)
+                smth = smth + 3;
+
+                if(depth != 2){
+                    goto quit_prop_handling;
+                }
+
+                if(strcmp(temp.get_name(), cast(char *)"device_type") == 0 && strcmp(temp.get_data(), cast(char *)"memory") == 0){
+                    in_memory_node = true;
+                    goto quit_prop_handling;
+                }
+                
+                if(!in_memory_node){
+                    goto quit_prop_handling;
+                }
+
+                if(strcmp(temp.get_name(), cast(char *)"reg") == 0){
+                    //check
+                    if(temp.get_length() %((sc + ac) * 4) != 0){
+                        return false;
+                    }
+
+                        //get the data
+                    ubyte *d = temp.get_data();
+                    for(int t = 0; t < temp.get_length()/((sc + ac) * 4); t++){
+                        ulong a = 0;
+                        for(int i = 0; i < (ac * 4); i++){
+                            a = (a << 8) + (cast(ulong)(d[i])); //let overflow
+                        }
+                        ulong c; 
+                        for(int i = 0; i< (sc * 4); i++){
+                            c = (c << 8) + cast(ulong)((d[(ac * 4) + i]));
+                        }
+                    
+                        if(entry_count >= kstdlib.memory_region_entry_count){
+                            return true;
+                        }
+
+                        //store data
+                        save[2 * entry_count] = a;
+                        save[2 * entry_count + 1] = c;
+                        entry_count++;
+                        d = d + (sc + ac)*4;
+                    }
+                    goto quit_prop_handling;
+                }
+
+                quit_prop_handling:
+                offset = offset + smth;
+                break;
+
+            case FDT_END_NODE:
+                depth--;
+
+                if(depth == 1){
+                    in_memory_node = false;
+                }
+
+                offset++;
+                break;
+            
+            case FDT_END:
+                goto leave;
+                break;
+
+            case FDT_NOP:
+                offset++;
+                break;
+
+            default:
+                offset++;
+                break;
+        }
+    }
+
+    leave:
+    return true;
+}
+
+/*
+    Coauthor (code reviewer): Gemini 4 Hydrogen (Higher)
+*/
+@trusted
+bool get_struct_reserved_memory(){
+    size_t depth = 0;
+    size_t offset = 0;
+    uint *ptr = cast(uint *)FDT_STRUCT;
+
+    size_t ac = 0;
+    size_t sc = 0;
+
+    ulong *save = cast(ulong *)&_fdt_reserved_memory_start;
+    size_t entry_count = 0;
+
+    bool in_reserved_memory_node = false;
+
+    //no increment to keep things explicit
+    while(SWAP(ptr[offset]) != FDT_END){
+        switch(SWAP(ptr[offset])){
+            case FDT_BEGIN_NODE:
+                depth++;
+                offset++;
+
+                if(depth == 2){
+                    if(strcmp(cast(char *)&ptr[offset], cast(char *)"reserved-memory") == 0){
+                        in_reserved_memory_node = true;
+                    }
+                }
+
+                size_t node_string = strlen(cast(char *)&ptr[offset]) + 1; //my strlen does not capture null terminator
+                offset = offset + (node_string%4 == 0 ? (node_string/4) : ((node_string/4) + 1));
+                break;
+            case FDT_PROP:
+                FDT_PROPERTY *temp = cast(FDT_PROPERTY *)&ptr[offset];
+                size_t smth = temp.get_length();
+                smth = smth/4 + (smth%4 == 0 ? 0 : 1); //next property (hopefully)
+                smth = smth + 3;
+
+                if(!in_reserved_memory_node){
+                    goto quit_prop_handling;
+                }
+
+                if(depth == 2){
+                    if(strcmp(temp.get_name(), cast(char *)"#address-cells") == 0){
+                        ac = SWAP(*cast(uint *)temp.get_data());
+                    }
+                    else if(strcmp(temp.get_name(), cast(char *)"#size-cells") == 0){
+                        sc = SWAP(*cast(uint *)temp.get_data());
+                    }
+                    goto quit_prop_handling;
+                }
+
+                if(depth != 3){
+                    goto quit_prop_handling; 
+                }
+
+                if(strcmp(temp.get_name(), cast(char *)"reg") == 0){
+                    //check
+                    if(ac == 0 || sc == 0 || temp.get_length() %((sc + ac) * 4) != 0){
+                        return false;
+                    }
+
+                    //get the data
+                    ubyte *d = temp.get_data();
+                    for(int t = 0; t < temp.get_length()/((sc + ac) * 4); t++){
+                        ulong a = 0;
+                        for(int i = 0; i < (ac * 4); i++){
+                            a = (a << 8) + (cast(ulong)(d[i])); //let overflow
+                        }
+                        ulong c; 
+                        for(int i = 0; i< (sc * 4); i++){
+                            c = (c << 8) + cast(ulong)((d[(ac * 4) + i]));
+                        }
+                    
+                        if(entry_count >= kstdlib.memory_region_entry_count){
+                            return true;
+                        }
+
+                        //store data
+                        save[2 * entry_count] = a;
+                        save[2 * entry_count + 1] = c;
+                        entry_count++;
+                        d = d + (sc + ac)*4;
+                    }
+                    goto quit_prop_handling;
+                }
+
+                quit_prop_handling:
+                offset = offset + smth;
+                break;
+
+            case FDT_END_NODE:
+                depth--;
+
+                if(depth == 1){
+                    in_reserved_memory_node = false;
+                }
+
+                offset++;
+                break;
+            
+            case FDT_END:
+                goto leave;
+                break;
+
+            case FDT_NOP:
+                offset++;
+                break;
+
+            default:
+                offset++;
+                break;
+        }
+    }
+
+    leave:
+    return true;
+}
+
 @trusted
 bool fill_rsvmap(){
     ulong* ptr = cast(ulong *)FDT_OFF_MEM_RSVMAP;
     size_t offset = 0;
     num_rsvpmap_entries = 0;
     bool exit = false;
-    for(;!exit && num_rsvpmap_entries < kstdlib.entry_count && (&(ptr[offset]) < cast(void *)(cast(uintptr_t)FDT_ENDS & -16)); num_rsvpmap_entries++){
+    for(;!exit && num_rsvpmap_entries < kstdlib.memory_region_entry_count && (&(ptr[offset]) < cast(void *)(cast(uintptr_t)FDT_ENDS & -16)); num_rsvpmap_entries++){
         ulong region = (SWAP(ptr[offset]));
         offset++;
         ulong size = (SWAP(ptr[offset]));
@@ -370,8 +552,8 @@ bool fill_rsvmap(){
             break;
         }
         else{
-            (cast(ulong *)&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries]      = region;
-            (cast(ulong *)&(_fdt_reserved_memory_start))[2*num_rsvpmap_entries + 1]  = size;
+            (cast(ulong *)&(_fdt_memory_offset_start))[2*num_rsvpmap_entries]       = region;
+            (cast(ulong *)&(_fdt_memory_offset_start))[2*num_rsvpmap_entries + 1]   = size;
         }
     }
 

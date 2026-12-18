@@ -61,12 +61,23 @@ extern(C) size_t strlen(char *src){
 @trusted
 extern(C) int strcmp(void *dest, void *source){
     size_t index = 0;
+
+    size_t save;
     for(size_t i = 0; (cast(char *)dest)[i] != 0 && (cast(char *)source)[i] != 0; i++){
-        if((cast(char *)dest)[i] != (cast(char *)source)[i]){
-            index = i;
-            break;
+        if(((cast(char *)dest)[i] != (cast(char *)source)[i]) || (cast(char *)dest)[i + 1] == 0x00 || (cast(char *)source)[i + 1] == 0x00){
+            index = i + 1;
+            goto leave;
         }
     }
 
-    return (cast(char *)dest)[index] - (cast(char *)source)[index];
+    leave:
+
+    //if destination length is less than source, then it must be negative and therefore comes first
+    //produces negative numbers
+    //if index is larger than source, and index is less than destination, then this op should be positive
+    if(index > strlen(cast(char*)source) || index > strlen(cast(char*)dest)){
+        return cast(int)((strlen(cast(char *)dest) - index) & cast(size_t)uint.max);
+    }
+
+    return cast(int)((cast(char *)dest)[index] - (cast(char *)source)[index]);
 }

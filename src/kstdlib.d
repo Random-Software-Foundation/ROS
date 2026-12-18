@@ -21,7 +21,7 @@ struct MEMORY_REGIONS_DESCRIPTOR{
 }
 
 //64 entries
-const entry_count = 32;
+const memory_region_entry_count = 32;
 
 extern __gshared size_t _fdt_memory_start;
 extern __gshared size_t _fdt_memory_end;
