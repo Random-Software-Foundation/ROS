@@ -11,6 +11,9 @@ boot:
     csrrw t0, stvec, t0
     mv t0, zero
 
+paging_setup:
+
+goto_kernel:
     call kernel_setup
 
 hang:
