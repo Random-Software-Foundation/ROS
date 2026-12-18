@@ -58,7 +58,7 @@ SECTIONS
     {
         . = ALIGN(16);
         _fdt_memory_start = .;
-        . += 512;
+        . += 2048;
         _fdt_memory_end = .;
         . += 16;
     }
@@ -67,7 +67,7 @@ SECTIONS
     {
         . = ALIGN(16);
         _fdt_reserved_memory_start = .;
-        . += 512;
+        . += 2048;
         _fdt_reserved_memory_end = .;
         /* Not needed, i use this as a padding if my off by ones are okay */
         . += 16;
@@ -77,7 +77,7 @@ SECTIONS
     {
         . = ALIGN(16);
         _fdt_memory_offset_start = .;
-        . += 512;
+        . += 2048;
         _fdt_memory_offset_end = .;
         . += 16;
     }

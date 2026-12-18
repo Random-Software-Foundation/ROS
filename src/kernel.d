@@ -1,11 +1,10 @@
 module kernel;
 
-import cstdlib;
 import video;
-//import fdt;
 import kfdt;
 import dstdlib;
 import kstdlib;
+import cstdlib;
 
 @nogc:
 nothrow:
@@ -22,6 +21,17 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     memset(&_bss_start, 0, ((cast(size_t)&_bss_end) - (cast(size_t)&_bss_start)));
     putstr("Initialized Memory");
     putchar('\n');
+
+    //initialize memory for the fdt processor
+    memset(cast(void *)&_fdt_memory_start, 0, (cast(size_t)&_fdt_memory_end - cast(size_t)&_fdt_memory_start));
+    putstr("Initialized memory block for /memory storage.\n");
+
+    //initialize reserved-memory for fdt processor
+    memset(cast(void *)&_fdt_reserved_memory_start, 0, (cast(size_t)&_fdt_reserved_memory_end- cast(size_t)&_fdt_reserved_memory_start));
+    putstr("Initialized memory block for /reserved-memory storage.\n");
+
+    memset(cast(void *)&_fdt_memory_offset_start, 0, (cast(size_t)&_fdt_memory_offset_end - cast(size_t)&_fdt_memory_offset_start));
+    putstr("Initialized memory block for the reserved offset block storage.\n");
 
     init_fdt(cast(FDT_HEADER *)DEVICE_TREE_POINTER);
 

@@ -21,19 +21,20 @@ struct MEMORY_REGIONS_DESCRIPTOR{
 }
 
 //64 entries
-const memory_region_entry_count = 32;
+const memory_region_entry_count = 128;
 
-extern __gshared size_t _fdt_memory_start;
-extern __gshared size_t _fdt_memory_end;
+extern __gshared ulong _fdt_memory_start;
+extern __gshared ulong _fdt_memory_end;
 
-extern __gshared size_t _fdt_reserved_memory_start;
-extern __gshared size_t _fdt_reserved_memory_end;
+extern __gshared ulong _fdt_reserved_memory_start;
+extern __gshared ulong _fdt_reserved_memory_end;
 
-extern __gshared size_t _fdt_memory_offset_start;
-extern __gshared size_t _fdt_memory_offset_end;
+extern __gshared ulong _fdt_memory_offset_start;
+extern __gshared ulong _fdt_memory_offset_end;
 
 noreturn PANIC(string msg){
     putstr(msg);
+    putchar('\n');
     for(;;){
         __asm(
             "wfi\n",""

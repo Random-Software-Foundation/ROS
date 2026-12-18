@@ -148,9 +148,17 @@ void init_fdt(FDT_HEADER *entry){
         PANIC("Invalid reserved memory offset block");
     }
 
-    get_struct_memory();
-    get_struct_reserved_memory();
-    fill_rsvmap();
+    if(!get_struct_memory()){
+        PANIC("Could not process /memory");
+    }
+
+    if(!fill_rsvmap()){
+        PANIC("Could not process reserved memory offset block");
+    }
+
+    if(!get_struct_reserved_memory()){
+        PANIC("Could not process /reserved-memory");
+    }
 
     return;
 }
