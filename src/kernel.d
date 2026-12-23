@@ -33,6 +33,9 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
     memset(cast(void *)&_fdt_memory_offset_start, 0, (cast(size_t)&_fdt_memory_offset_end - cast(size_t)&_fdt_memory_offset_start));
     putstr("Initialized memory block for the reserved offset block storage.\n");
 
+    memset(cast(void *)&_page_table_start, 0, cast(size_t)&_page_table_end - cast(size_t)&_page_table_start);
+    putstr("Initialized memory block for the kernel's static page table.\n");
+
     init_fdt(cast(FDT_HEADER *)DEVICE_TREE_POINTER);
 
     putchar('\n');
@@ -47,9 +50,10 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
 @trusted
 @live
 extern(C) void kernel(size_t HART_ID){
-    
-    putstr("Starting Stage 2 kernel...");
-    putchar('\n');
+    {
+        putstr("Starting Stage 2 kernel...");
+        putchar('\n');
+    }
 
     {
         putstr("Kernel ends at: ");

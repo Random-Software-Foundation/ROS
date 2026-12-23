@@ -32,6 +32,10 @@ extern __gshared ulong _fdt_reserved_memory_end;
 extern __gshared ulong _fdt_memory_offset_start;
 extern __gshared ulong _fdt_memory_offset_end;
 
+//page table stuff
+extern __gshared byte _page_table_start;
+extern __gshared byte _page_table_end;
+
 noreturn PANIC(string msg){
     putstr(msg);
     putchar('\n');

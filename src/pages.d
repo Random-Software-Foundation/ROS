@@ -11,33 +11,8 @@ extern(C):
 nothrow:
 @live:
 
-
 __gshared const size_t page_count = 0x20;
 __gshared ubyte _kernel_start;
-
-bool init_paging(FTB_HEADER *header){
-    //lessgoooo
-    
-    void *memory;
-    void *reserved_memory;
-    FTD_RESMEM_ENTRY_SEGMENT* legacy_reserved_memory;
-
-    {
-        PAIRS!(void *) type_shi = fetch_memory_map(cast(void *)header);
-        memory = type_shi.a;
-        reserved_memory = type_shi.b;
-
-        legacy_reserved_memory = get_legacy_memory(void *DEVICE_TREE_POINTER);
-    }
-    
-    //nevermind I still have to make a walker
-    {
-
-    }
-
-    return true;
-}
-
 
 //in our bitmap, we will enforce that the page table is in reverse big endian. 
 //That means that each bit essentially from the left represents an offset relative to its offset in code
