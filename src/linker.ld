@@ -3,13 +3,22 @@ SECTIONS
 {
     /* NOTE: CHANGE ADDRESS DEPENDING ON PLATFORM */
     . = 0x80400000;
+    _kernel_start = .;
 
-    .text : 
+    .booting :
     {
         . = ALIGN(4096);
-        _kernel_start = .;
         KEEP(*(.text.boot))
-        
+        . = ALIGN(4096);
+        _boot_end = .;
+    }
+
+    /* I think something here should tell my linker to just move PC to 0x80400000 */
+
+    .text 0xC0000000 : AT(0x80400000 + (_boot_end - _kernel_start))
+    {
+        . = ALIGN(4096);
+
         . = ALIGN(16);
         KEEP(*(.text.trap_handler))
 
