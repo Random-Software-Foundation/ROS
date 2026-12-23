@@ -4,6 +4,7 @@ import cstdlib;
 import kernel;
 import dstdlib;
 import kstdlib;
+import std.traits : isPointer, isSigned, isUnsigned, isIntegral, isFloatingPoint; 
 
 @nogc:
 nothrow:
@@ -26,7 +27,7 @@ extern(C) size_t puts(const char *str){
     return index;
 }
 
-@trusted
+@safe
 extern(C) void putstr(string str){
     for(size_t i = 0; i < str.length; i++){
         putchar(str[i]);
@@ -133,4 +134,28 @@ extern(C) void print_uint(uint num){
         }
         return;
     }
+}
+
+//evaluates
+@safe
+void println(Args...)(Args args){
+    foreach(arg; args){
+        static assert(!isPointer!(typeof(arg)), "Cannot pass pointers to println(...)");
+        static assert(!isFloatingPoint!(typeof(arg)), "Cannot pass floating points to println(...)");
+    }
+
+    foreach(arg; args){
+        static if(is(typeof(arg) == string)){
+            putstr(arg);
+        }
+        else static if(isUnsigned!(typeof(arg))){
+            print_uint(arg);
+        }
+        else{
+            print_int(arg);
+        }
+    }
+
+    putchar('\n');
+    return;
 }

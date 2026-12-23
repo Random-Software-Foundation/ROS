@@ -571,6 +571,30 @@ bool fill_rsvmap(){
 
     return true;
 }
+
+//get memory regions
+void print_memory_regions(){
+    DYNAMIC_PAIR!(ulong, ulong) *ptr = cast(DYNAMIC_PAIR!(ulong, ulong) *)&_fdt_memory_start;
+    for( size_t offset = 0; offset < kfdt.memory_region_entry_count && (ptr[offset].a != 0 && ptr[offset].b != 0); offset++){
+        println(cast(uintptr_t)(ptr[offset].a), " ~ ", cast(uintptr_t)(ptr[offset].b));
+    }
+    return;
+}
+
+void print_reserved_memory_regions(){
+    DYNAMIC_PAIR!(ulong, ulong) *ptr = cast(DYNAMIC_PAIR!(ulong, ulong) *)&_fdt_reserved_memory_start;
+    for( size_t offset = 0; offset < kfdt.memory_region_entry_count && (ptr[offset].a != 0 && ptr[offset].b != 0); offset++){
+        println(cast(uintptr_t)(ptr[offset].a), " ~ ",cast(uintptr_t)(ptr[offset].a) + cast(uintptr_t)(ptr[offset].b));
+    }
+
+    ptr = cast(DYNAMIC_PAIR!(ulong, ulong) *)&_fdt_memory_offset_start;
+    for( size_t offset = 0; offset < kfdt.memory_region_entry_count && (ptr[offset].a != 0 && ptr[offset].b != 0); offset++){
+        println(cast(uintptr_t)(ptr[offset].a), " ~ ",cast(uintptr_t)(ptr[offset].a) + cast(uintptr_t)(ptr[offset].b)); 
+    }
+
+    return;
+}
+
 /*
     the super unsigma function.
 */

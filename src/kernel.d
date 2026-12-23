@@ -70,6 +70,24 @@ extern(C) void kernel(size_t HART_ID){
         putchar('\n');
     }
 
+    {
+        println("Available Memory regions:");
+        print_memory_regions();
+
+        println("Reserved memory regions.");
+        print_uint(cast(size_t)0x80400000);
+        putstr(" ~ ");
+        print_uint(cast(size_t)&_kernel_end);
+        println();
+
+        print_uint(cast(size_t)get_fdt_start());
+        putstr(" ~ ");
+        print_uint(cast(size_t)get_fdt_end());
+        println();
+
+        print_reserved_memory_regions();
+    }
+
     //insert funny crash
     asm @nogc nothrow{
         `

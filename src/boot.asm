@@ -12,7 +12,8 @@ boot:
     mv t0, zero
 
 paging_setup:
-    //not yet implemented lmao its so fried
+    
+
 goto_kernel:
     call kernel_setup
 
