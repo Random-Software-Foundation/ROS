@@ -1,0 +1,1 @@
+llvm-readelf -S kernel.elf

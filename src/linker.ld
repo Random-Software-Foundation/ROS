@@ -3,35 +3,66 @@ SECTIONS
 {
     /* NOTE: CHANGE ADDRESS DEPENDING ON PLATFORM */
     . = 0x80400000;
-    _kernel_start = .;
-
+    _boot_code_start = .;
     .booting :
     {
         . = ALIGN(4096);
-        KEEP(*(.text.boot))
+        KEEP(*(.booting))
+        KEEP(*(.booting.paging_setup))
         . = ALIGN(4096);
-        _boot_end = .;
+        _boot_code_end = .;
     }
 
-    /* I think something here should tell my linker to just move PC to 0x80400000 */
-
-    .text 0xC0000000 : AT(0x80400000 + (_boot_end - _kernel_start))
+    .boot_stack :
     {
         . = ALIGN(4096);
+        _boot_stack_bottom = .;
+        . += 1;
+        . = ALIGN(4096);
+        _boot_stack_top = .;
+    }
+    _boot_end = .;
+    
+    /* uhhhh... ill just reserve 4mb for mister mmu */
+    /* the kernel's entire page table will be allocated here and will be STATIC: meaning that it should not change after initialization */
+    .page_table :
+    {
+        . = ALIGN(4194304);
+        _page_table_start = .;
+        . += 1;
+        . = ALIGN(4194304);
+        _page_table_end = .; 
+    }
+    _physical_end = .;
 
-        . = ALIGN(16);
+    .text 0xC0000000 : AT(_physical_end)
+    {
+        . = ALIGN(4096);
+        _kernel_code_start = .; 
+
         KEEP(*(.text.trap_handler))
 
         *(.text)
         *(.text.*)
+        . = ALIGN(4096);
+        _kernel_code_end = .;
     }
 
     /* Needs its own page because it has read only permissions while .text has read + execute */
     .rodata :
     {
         . = ALIGN(4096);
+        _rodata_start = .;
         *(.rodata)
         *(.rodata.*)
+
+        /* Gemini Debugged this... turns out ehframe and got can be a pain in the ass lmao*/
+        /* There was just a giant hole in .rodata that I didn't map because of them */
+        *(.eh_frame)
+        *(.got)
+        *(.got.*)
+        . = ALIGN(4096);
+        _rodata_end = .;
     }
 
     /* 3 pages allocated lmao */
@@ -40,6 +71,7 @@ SECTIONS
     .fdt_memory :
     {
         . = ALIGN(4096);
+        _fdt_reserves_start = .;
         _fdt_memory_start = .;
         . += 2048;
         _fdt_memory_end = .;
@@ -63,12 +95,15 @@ SECTIONS
         . += 2048;
         _fdt_memory_offset_end = .;
         . += 16;
+        . = ALIGN(4096);
+        _fdt_reserves_end = .;
     }
 
     /* Allocate a stack guard page */
     .stack_guard :
     {
         . = ALIGN(4096);
+        _stack_guard = .;
         . += 1;
         . = ALIGN(4096);
     }
@@ -82,31 +117,13 @@ SECTIONS
         _stack_top = .; 
     }
 
-    /* uhhhh... ill just reserve 4mb for mister mmu */
-    /* the kernel's entire page table will be allocated here and will be STATIC: meaning that it should not change after initialization */
-    .page_table :
-    {
-        . = ALIGN(4194304);
-        _page_table_start = .;
-        . += 1;
-        . = ALIGN(4194304);
-        _page_table_end = .; 
-    }
-
-    /* mainly for me: I know I'm gonna do some bullshit and I need mr mmu to tell me that what I did was bullshit */
-    .page_table_guard :
-    {
-        . = ALIGN(4096);
-        . += 1;
-        . = ALIGN(4096);
-    }
-
     /* dynamic pages go last, will be covered by mega pages */
     /* Lowkey too lazy to give finer controls. Kernel will just mega-page this */
     /* Easier for linearly mapping. I'm not trying to do any quadratic allocations or some bullshit*/
     .data :
     {
         . = ALIGN(4194304);
+        _data_start = .;
         *(.data)
         *(.data.*)
     }
@@ -123,6 +140,7 @@ SECTIONS
         *(.bss*)
 
         *(COMMON)
+        . = ALIGN(4194304);
         _bss_end = .;
     }
     _kernel_end = .;

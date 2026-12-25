@@ -47,7 +47,7 @@ struct INTERRUPT_INFO{
 };
 
 @system
-void HANDLE_INTERRUPT(size_t scause, size_t stval, INTERRUPT_INFO* information){
+void HANDLE_INTERRUPT(size_t scause, size_t stval, const INTERRUPT_INFO* information){
     size_t code = scause & 0x07FFFFFFF; //we'll think about this later
     switch(scause){
         default:

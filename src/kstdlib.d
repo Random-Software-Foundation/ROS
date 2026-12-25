@@ -9,10 +9,6 @@ extern(C):
 @live:
 @trusted:
 
-extern __gshared ubyte _bss_start;
-extern __gshared ubyte _bss_end;
-extern __gshared ubyte _kernel_end;
-
 alias uintptr_t = uint;
 
 struct MEMORY_REGIONS_DESCRIPTOR{
@@ -35,6 +31,27 @@ extern __gshared ulong _fdt_memory_offset_end;
 //page table stuff
 extern __gshared byte _page_table_start;
 extern __gshared byte _page_table_end;
+
+extern __gshared byte _physical_end;
+
+extern __gshared byte _kernel_code_start;
+extern __gshared byte _kernel_code_end;
+
+extern __gshared byte _rodata_start;
+extern __gshared byte _rodata_end;
+
+extern __gshared byte _fdt_reserves_start;
+extern __gshared byte _fdt_reserves_end;
+
+extern __gshared byte _stack_guard;
+
+extern __gshared byte _stack_bottom;
+extern __gshared byte _stack_top;
+
+extern __gshared byte _data_start;
+extern __gshared ubyte _bss_start;
+extern __gshared ubyte _bss_end;
+extern __gshared ubyte _kernel_end;
 
 noreturn PANIC(string msg){
     putstr(msg);

@@ -6,9 +6,14 @@ cd src
 
 clang ${clang_flags} -c boot.asm -o boot.o
 clang ${clang_flags} -c trap_handler.asm -o other.o
+
+#more for the bootloader
+#pointed out by gemini: the ldc2 compiler attempts to load addresses in kpage before math starts. 
+ldc2 ${ldc_flags} --relocation-model=static -c kpage.d -of=kpage.o
+
 #we removed fdt.d and added kfdt.d
 ldc2 ${ldc_flags} -c kernel.d cstdlib.d kstdlib.d dstdlib.d video.d kfdt.d trap_handler.d -of=kernel.o
-ld.lld -T linker.ld boot.o kernel.o other.o -o kernel.elf
+ld.lld -T linker.ld boot.o kernel.o other.o kpage.o -o kernel.elf
 
 rm -rf *.o
 
