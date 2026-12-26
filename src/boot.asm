@@ -3,6 +3,7 @@
 .balign 16
 boot:
     mv s0, a0
+    mv s2, a1
     la sp, _boot_stack_top
 paging_setup:
     mv a0, a1
@@ -31,6 +32,7 @@ paging_setup:
 goto_kernel:
     mv a0, s0
     mv a1, s1
+    mv a2, s2
 
     csrci sstatus, 2
     la sp, _stack_top

@@ -12,7 +12,7 @@ nothrow:
 @live:
 
 @system
-extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
+extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_ADDRESS){
     putchar('\n');
 
     putstr("Starting Stage 1 Kernel");
@@ -36,6 +36,28 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER){
 
     init_fdt(cast(FDT_HEADER *)DEVICE_TREE_POINTER);
 
+    //we must remap the fdt 🥀
+    {
+        uintptr_t physical_address = cast(uintptr_t)DTP_PHYSICAL_ADDRESS;
+        physical_address = physical_address - (physical_address % 4096);
+
+        uintptr_t virtual_address = cast(uintptr_t)DEVICE_TREE_POINTER;
+        virtual_address = virtual_address - (virtual_address % 4096);
+
+        //I think to prevent anything cooked mathematically, I'll pull the bottom towards the lower end of its page and the top to the higher end
+        //im also scared that get_fdt_end() can overflow since I did map the tree to the last few megabytes of ram
+        size_t page_count = (cast(uintptr_t)get_fdt_end() % 4096 == 0 ? ((cast(uintptr_t)get_fdt_end() >> 12) << 12) + 4095 : ((cast(uintptr_t)get_fdt_end() >> 12) << 12)) - ((cast(uintptr_t)get_fdt_start >> 12) << 12);
+        page_count++;
+        page_count = page_count/4096;
+        
+        
+
+        //time to remap ts FAAAAH
+        for(int i = 0; i<page_count; i++){
+
+        }
+    }
+
     putchar('\n');
     putstr("OK.");
     putchar('\n');
@@ -51,43 +73,6 @@ extern(C) void kernel(size_t HART_ID){
     {
         putstr("Starting Stage 2 kernel...");
         putchar('\n');
-    }
-
-    {
-        putstr("Kernel ends at: ");
-        print_uint(cast(size_t)&_kernel_end);
-        putchar('\n');
-    }
-    
-    {
-        putstr("Device Tree Blob starts at: ");
-        
-        print_uint(get_fdt_start());
-        putchar('\n');
-    }
-
-    {
-        putstr("Device Tree Blob ends at: ");
-        print_uint(get_fdt_end());
-        putchar('\n');
-    }
-
-    {
-        println("Available Memory regions:");
-        print_memory_regions();
-
-        println("Reserved memory regions.");
-        print_uint(cast(size_t)0x80400000);
-        putstr(" ~ ");
-        print_uint(cast(size_t)&_kernel_end);
-        println();
-
-        print_uint(cast(size_t)get_fdt_start());
-        putstr(" ~ ");
-        print_uint(cast(size_t)get_fdt_end());
-        println();
-
-        print_reserved_memory_regions();
     }
 
     //insert funny crash

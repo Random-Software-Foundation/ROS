@@ -9,6 +9,7 @@ extern(C):
 nothrow:
 @trusted:
 @live:
+private:
 
 /*
     After some discussion with gemini, this is the 5 step process that we came up with:
@@ -62,7 +63,7 @@ struct PAGE_TABLE{
         }
 }
 
-void *set_page_table(void *dtb){
+public void *set_page_table(void *dtb){
     void *new_ptr;
 
     //first, set everything into that area null
@@ -95,7 +96,7 @@ void *set_page_table(void *dtb){
 
         //my try on paging with the boot stack
         /*
-            Reviewed by Gemini
+            Reviewed by Gemini (code review)
         */
         {
             uint entry = cast(uint)(&_boot_stack_bottom) >> (12 + 10) & 0x3FF;
@@ -103,7 +104,7 @@ void *set_page_table(void *dtb){
             
             secondary.set_index(subentry, ((entry << (12 + 10 - 2)) + (subentry << 10) + PAGE_V + PAGE_W + PAGE_R));
         }
-        
+
         {
             //we should PROBABLY map the page table itself and set it to read only
             //where to map it....
@@ -232,10 +233,9 @@ void *set_page_table(void *dtb){
             }
             next_megapage = next_megapage + 4194304;
         }
-          
-        {
-            //Fixed by GEMINI (code all written by Gemini)
 
+        //Fixed by GEMINI (code all written by Gemini) 
+        {
             //starts with index and physical address
             uintptr_t idx   = (next_megapage >> 22) & 0x3FF;
             uintptr_t paddr = cast(uintptr_t)dtb;
