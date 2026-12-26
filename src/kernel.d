@@ -78,7 +78,7 @@ void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_
         page_table[(virtual_address >> 22) + 1] = 0;
 
         //time to remap ts FAAAAH
-        //Gemini: code review
+        //Gemini: code review | What went wrong was that I LOWKEY just forgot to write some maths lol
         for(uint i = 0; i < page_count; i++){
             uint vhigh = (cast(uint)(virtual_address + i*4096) >> (12 + 10)) & 0x3FF;
             uint vlow = (cast(uint)(virtual_address + i*4096) >> (12)) & 0x3FF;
