@@ -112,6 +112,9 @@ public void *set_page_table(void *dtb){
             uint index = cast(uint)((0xFFC00000 >> (12 + 10)) & 0x3FF);
             uint entry = (((cast(uint)&_page_table_start) >> 12) << 10) + PAGE_V + PAGE_R + PAGE_W;
             root.set_index(index, entry);
+
+            //its also probably wise to map the page table to its physical address until a teardown is needed
+            root.set_index((cast(uint)(&_page_table_start) >> (12 + 10)) & 0x3FF, ((((cast(uint)&_page_table_start) >> 12) << 10) + PAGE_V + PAGE_R + PAGE_W));
         }
 
         {

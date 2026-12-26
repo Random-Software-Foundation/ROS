@@ -6,13 +6,17 @@ import kfdt;
 import dstdlib;
 import kstdlib;
 import cstdlib;
+import ldc.llvmasm : __asm;
 
 @nogc:
 nothrow:
 @live:
+@system:
+extern(C):
 
-@system
-extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_ADDRESS){
+extern void reload_tlb();
+
+void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_ADDRESS){
     putchar('\n');
 
     putstr("Starting Stage 1 Kernel");
@@ -46,16 +50,48 @@ extern(C) void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP
 
         //I think to prevent anything cooked mathematically, I'll pull the bottom towards the lower end of its page and the top to the higher end
         //im also scared that get_fdt_end() can overflow since I did map the tree to the last few megabytes of ram
-        size_t page_count = (cast(uintptr_t)get_fdt_end() % 4096 == 0 ? ((cast(uintptr_t)get_fdt_end() >> 12) << 12) + 4095 : ((cast(uintptr_t)get_fdt_end() >> 12) << 12)) - ((cast(uintptr_t)get_fdt_start >> 12) << 12);
+        size_t page_count = (cast(uintptr_t)get_fdt_end() % 4096 != 0 ? ((cast(uintptr_t)get_fdt_end() >> 12) << 12) + 4095 : ((cast(uintptr_t)get_fdt_end() >> 12) << 12)) - ((cast(uintptr_t)get_fdt_start() >> 12) << 12);
         page_count++;
         page_count = page_count/4096;
         
+        uint *page_table = cast(uint *)0xFFC00000;
+        size_t table_size = 1024;
+
+        uintptr_t last_allocation = 0;
+        //find the next free allocation
+        for(int i = 0; i < table_size; i++){
+            if((page_table[i] & 1u) && (page_table[i]&0x0E) == 0){
+                if(((page_table[i] >> 10) << 12) > last_allocation){
+                    last_allocation = (page_table[i] >> 10) << 12;
+                }
+            }
+        }
+
+        if(last_allocation == 0){
+            PANIC("???????????? Dawg is our page table stupid");
+        }
+        else{
+            last_allocation = cast(uintptr_t)&((cast(uint *)last_allocation)[1024]);
+        }
         
+        page_table[(virtual_address >> 22)] = ((last_allocation >> 12) << 10) + (1u << 0);
+        page_table[(virtual_address >> 22) + 1] = 0;
 
         //time to remap ts FAAAAH
-        for(int i = 0; i<page_count; i++){
+        //Gemini: code review
+        for(uint i = 0; i < page_count; i++){
+            uint vhigh = (cast(uint)(virtual_address + i*4096) >> (12 + 10)) & 0x3FF;
+            uint vlow = (cast(uint)(virtual_address + i*4096) >> (12)) & 0x3FF;
+            uint paddr = (cast(uint)physical_address + i*4096) >> 12;
 
+            if(page_table[vhigh] == 0){
+                last_allocation = cast(uintptr_t)&(cast(uint *)last_allocation)[1024];
+                page_table[vhigh] = ((last_allocation >> 12) << 10) + (1u << 0);
+            }
+            uint *temp = cast(uint *)(((page_table[vhigh]) >> 10) <<12);
+            temp[vlow] = (paddr << 10) + (1u << 0) + (1u << 1);
         }
+        reload_tlb();
     }
 
     putchar('\n');
