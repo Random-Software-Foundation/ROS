@@ -141,7 +141,7 @@ void init_fdt(FDT_HEADER *entry){
     model = null; 
     compatible = null;
 
-    putstr("Filling memory slots");
+    putstr("Filling memory slots\n");
 
     bool status = fill_rsvmap();
     if(!status){

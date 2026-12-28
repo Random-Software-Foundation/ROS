@@ -13,7 +13,7 @@ clang ${clang_flags} -c pages.asm -o pages.o
 ldc2 ${ldc_flags} --relocation-model=static -c kpage.d -of=kpage.o
 
 #we removed fdt.d and added kfdt.d
-ldc2 ${ldc_flags} -c kernel.d cstdlib.d kstdlib.d dstdlib.d video.d kfdt.d trap_handler.d -of=kernel.o
+ldc2 ${ldc_flags} -c kernel.d cstdlib.d kstdlib.d pages.d dstdlib.d video.d kfdt.d trap_handler.d -of=kernel.o
 ld.lld -T linker.ld boot.o kernel.o kpage.o trap_handler.o pages.o -o kernel.elf
 
 rm -rf *.o

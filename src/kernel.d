@@ -6,6 +6,7 @@ import kfdt;
 import dstdlib;
 import kstdlib;
 import cstdlib;
+import pages;
 import ldc.llvmasm : __asm;
 
 @nogc:
@@ -19,12 +20,12 @@ extern void reload_tlb();
 void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_ADDRESS){
     putchar('\n');
 
-    putstr("Starting Stage 1 Kernel");
+    putstr("Starting Stage 1 Kernel\n");
     putchar('\n');
 
     //initialized memory
     memset(&_bss_start, 0, ((cast(size_t)&_bss_end) - (cast(size_t)&_bss_start)));
-    putstr("Initialized Memory");
+    putstr("Initialized Memory\n");
     putchar('\n');
 
     //initialize memory for the fdt processor
@@ -68,7 +69,7 @@ void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_
         }
 
         if(last_allocation == 0){
-            PANIC("???????????? Dawg is our page table stupid");
+            PANIC("???????????? Dawg is our page table stupid?\n");
         }
         else{
             last_allocation = cast(uintptr_t)&((cast(uint *)last_allocation)[1024]);
@@ -93,6 +94,21 @@ void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_
         }
         reload_tlb();
     }
+
+    //we initialize the thingy again.
+    memset(cast(void *)&_fdt_memory_start, 0, (cast(size_t)&_fdt_memory_end - cast(size_t)&_fdt_memory_start));
+    putstr("Initialized memory block for /memory storage.\n");
+
+    memset(cast(void *)&_fdt_reserved_memory_start, 0, (cast(size_t)&_fdt_reserved_memory_end- cast(size_t)&_fdt_reserved_memory_start));
+    putstr("Initialized memory block for /reserved-memory storage.\n");
+
+    memset(cast(void *)&_fdt_memory_offset_start, 0, (cast(size_t)&_fdt_memory_offset_end - cast(size_t)&_fdt_memory_offset_start));
+    putstr("Initialized memory block for the reserved offset block storage.\n");
+
+    init_fdt(cast(FDT_HEADER *)DEVICE_TREE_POINTER);
+
+    putstr("Initializing paging");
+    init_paging(DTP_PHYSICAL_ADDRESS);
 
     putchar('\n');
     putstr("OK.");

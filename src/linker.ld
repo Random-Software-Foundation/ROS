@@ -103,9 +103,10 @@ SECTIONS
     .stack_guard :
     {
         . = ALIGN(4096);
-        _stack_guard = .;
+        _stack_guard_bottom = .;
         . += 1;
         . = ALIGN(4096);
+        _stack_guard_top = .;
     }
 
     /* 2 pages for the stack */
@@ -144,4 +145,5 @@ SECTIONS
         _bss_end = .;
     }
     _kernel_end = .;
+    _kernel_size = (_boot_code_end - _boot_code_start) + (_boot_stack_top - _boot_stack_bottom) + (_page_table_end - _page_table_start) + (_kernel_code_end - _kernel_code_start) + (_rodata_end - _rodata_start) + (_fdt_memory_end - _fdt_memory_start) + (_fdt_memory_offset_end - _fdt_memory_offset_start) + (_fdt_reserved_memory_end - _fdt_reserved_memory_start) + (_stack_guard_top - _stack_guard_bottom) + (_stack_top - _stack_bottom) + (_bss_end - _data_start) + (_data_start - _stack_top) + (_page_table_start - _boot_end);
 }

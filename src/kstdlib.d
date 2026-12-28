@@ -16,6 +16,11 @@ struct MEMORY_REGIONS_DESCRIPTOR{
     size_t size;
 }
 
+//about the kernel
+__gshared const ubyte _boot_code_start;
+__gshared const void *kernel_start = cast(void *)0x80400000;
+extern __gshared size_t _kernel_size;
+
 //64 entries
 const memory_region_entry_count = 128;
 
