@@ -215,4 +215,4 @@ size_t find_free_page(ubyte *bitmap){
     return offset;
 }
 
-void palloc()
+void *palloc(size_t n);
