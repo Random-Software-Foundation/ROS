@@ -106,9 +106,7 @@ public void *set_page_table(void *dtb){
         }
 
         {
-            //we should PROBABLY map the page table itself and set it to read only
-            //where to map it....
-            //lets map it to like something stupid like 0xFFC00000 (my kernel must hate me lmao)
+            //we should PROBABLY map the page table itself
             uint index = cast(uint)((0xFFC00000 >> (12 + 10)) & 0x3FF);
             uint entry = (((cast(uint)&_page_table_start) >> 12) << 10) + PAGE_V + PAGE_R + PAGE_W;
             root.set_index(index, entry);
@@ -117,6 +115,8 @@ public void *set_page_table(void *dtb){
             root.set_index((cast(uint)(&_page_table_start) >> (12 + 10)) & 0x3FF, ((((cast(uint)&_page_table_start) >> 12) << 10) + PAGE_V + PAGE_R + PAGE_W));
         }
 
+
+        //physical stuff ends here
         {
             //for each page in the kernel 
             for(size_t i = cast(size_t)&_kernel_code_start; i<cast(size_t)&_kernel_code_end; i = i + 4096){

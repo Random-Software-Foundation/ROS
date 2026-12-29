@@ -2,7 +2,7 @@
 
 module processes;
 
-import video.d;
+import video;
 import cstdlib;
 import dstdlib;
 import kstdlib;

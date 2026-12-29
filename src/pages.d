@@ -4,12 +4,15 @@ import kfdt;
 import cstdlib;
 import dstdlib;
 import kstdlib;
+import video;
 
 extern(C):
 @trusted:
 @nogc:
 nothrow:
 @live:
+
+extern void reload_tlb();
 
 //page information, borrowed from Operating Systems In 1000 Lines
 enum uint SATP_SV32 = 1u << 31;
@@ -19,7 +22,6 @@ enum uint PAGE_W = 1u << 2; //let page be writable
 enum uint PAGE_X = 1u << 3; //let page be executable
 enum uint PAGE_U = 1u << 4; //user accessable : probably not used here
 
-__gshared size_t page_count = 0;
 __gshared ubyte _kernel_start;
 
 __gshared ubyte[131072] pages; //this SHOULD be in .bss?
@@ -47,6 +49,30 @@ public struct PAGE_TABLE{
         void unmap_boot(){
             return;
         }
+}
+
+__gshared const total_tables = 1024;
+__gshared PAGE_TABLE *kernel_root_page_table = cast(PAGE_TABLE *)0xFFC00000;
+
+PAGE_TABLE *find_next_kernel_page_table_allocation(){
+    uint *page_table = cast(uint *)0xFFC00000;
+    size_t table_size = 1024;
+
+    uintptr_t last_allocation = 0;
+    //find the next free allocation
+    for(int i = 0; i < table_size; i++){
+        if((page_table[i] & 1u) && (page_table[i]&0x0E) == 0){
+            if(((page_table[i] >> 10) << 12) > last_allocation){
+                last_allocation = (page_table[i] >> 10) << 12;
+            }
+        }
+    }
+
+    if(last_allocation >= (0xFFFFFFFF - 4095)){
+        return null;
+    }
+
+    return cast(PAGE_TABLE *)(&((cast(uint *)last_allocation)[1024]));
 }
 
 void init_paging(void *DTP_PHYSICAL_ADDRESS){
@@ -182,26 +208,25 @@ void init_paging(void *DTP_PHYSICAL_ADDRESS){
 
 //in our bitmap, we will enforce that the page table is in reverse big endian. 
 //That means that each bit essentially from the left represents an offset relative to its offset in code
-size_t find_free_page(ubyte *bitmap){
-    size_t cycles;
-    size_t offset;
+void *find_free_page(){
+    size_t cycles = 0;
+    size_t offset = 0;
 
-    size_t address = 0;
     for(; cycles < pages.length; cycles++){
         //if byte in bitmap isnt full
-        if(bitmap[cycles] == 0xFF){
+        if(pages[cycles] == 0xFF){
             goto proceed;
         }
         
         for(int i = 7; i >= 0; i--){
-            if(((bitmap[cycles] >> i) & 0b00000001) == 0){
+            if(((pages[cycles] >> i) & 0b00000001) == 0){
                 offset = cycles * 8 - 1; //right? because 8 * 4 = 32, but the bit is 31.
                 offset = offset + (8 - i); //this should be fine. on the first bit, the number is 32, which is what we want
 
                 ubyte temp = 1;
                 temp = cast(ubyte)(temp << i);
 
-                bitmap[cycles] = bitmap[cycles] | temp;
+                pages[cycles] = pages[cycles] | temp;
 
                 goto cont;
             }
@@ -211,8 +236,70 @@ size_t find_free_page(ubyte *bitmap){
     }
 
     cont:
-    offset = offset * 4096;
-    return offset;
+    return cast(void *)(offset * 4096);
 }
 
-void *palloc(size_t n);
+// because find_free_page() automatically invalidates such page upon giving, 
+// we do need to have a seperate function to find the number of free pages
+size_t count_free_pages(){
+    size_t count = 0;
+    for(int i = 0; i < pages.length; i++){
+        ubyte b = pages[i];
+        count = count + ((~(pages[i] >> 7)) & 1u) + ((~(pages[i] >> 6)) & 1u) + ((~(pages[i] >> 5)) & 1u) + ((~(pages[i] >> 4)) & 1u) + ((~(pages[i] >> 3)) & 1u) + ((~(pages[i] >> 2)) & 1u) + ((~(pages[i] >> 1)) & 1u) + ((~(pages[i] >> 0)) & 1u);
+    }
+
+    return count;
+}
+
+size_t palloc(size_t n){
+    assert(n < 1022);
+
+    if(kernel_root_page_table.get_index(0) == 0){
+        PAGE_TABLE *new_table = find_next_kernel_page_table_allocation();
+        kernel_root_page_table.set_index(0, (((cast(uintptr_t)new_table)>>12) << 10) + PAGE_V);
+    }
+
+    PAGE_TABLE *secondary = cast(PAGE_TABLE *)((kernel_root_page_table.get_index(0) >> 10) << 12);
+
+    for(int i = 1; i < n + 1; i++){
+        //its so cooked this is an o(n) operation 🥀
+        uintptr_t temp = cast(uintptr_t)find_free_page();
+        if(temp == 0){
+            return i - 1;
+        }
+        secondary.set_index(i, (((temp >> 12)<<10) + PAGE_V + PAGE_W + PAGE_R));
+    }
+
+    reload_tlb();
+
+    return n;
+}
+
+//Note: this kills the KERNEL's mapping of the memory region.
+//      does not destroy pages.d's allocation of it;
+void destroy_temporary_allocation(){
+    if(kernel_root_page_table.get_index(0) != 0){
+        PAGE_TABLE *secondary = cast(PAGE_TABLE *)((kernel_root_page_table.get_index(0) >> 10) << 12);
+        for(int i = 0; i < 1024; i++){
+            secondary.set_index(i, 0);
+        }
+    }
+    return;
+}
+
+//Note: this ACTUALLY destroys the reference of this block
+//      in the pages[] block
+void destroy_page(void *physical_address){
+    if(cast(uintptr_t)physical_address % 4096){
+        PANIC("destroy_page() attempted to free a region of memory not aligned to a page");
+    }
+
+    uintptr_t entry = (cast(uintptr_t)physical_address) >> 12;
+
+    size_t block = entry/8;
+    size_t bit = entry % 8;
+
+    pages[block] = cast(ubyte)(pages[block] | (1u << (7 - bit)));
+
+    return;
+}

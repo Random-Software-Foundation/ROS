@@ -201,6 +201,10 @@ void HANDLE_INTERRUPT(size_t scause, size_t stval, const INTERRUPT_INFO* informa
             print_uint(information.sscratch);
             putchar('\n');
 
+            putstr("STVAL: ");
+            print_uint(stval);
+            putchar('\n');
+
             PANIC("Unrecoverable interrupt passed\n");
 
             break;

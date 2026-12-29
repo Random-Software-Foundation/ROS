@@ -56,7 +56,7 @@ SECTIONS
         *(.rodata)
         *(.rodata.*)
 
-        /* Gemini Debugged this... turns out ehframe and got can be a pain in the ass lmao*/
+        /* Gemini Debugged this... turns out ehframe and got can be a pain in the ass lmao */
         /* There was just a giant hole in .rodata that I didn't map because of them */
         *(.eh_frame)
         *(.got)

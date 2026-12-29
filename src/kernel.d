@@ -7,6 +7,7 @@ import dstdlib;
 import kstdlib;
 import cstdlib;
 import pages;
+import kmemory;
 import ldc.llvmasm : __asm;
 
 @nogc:
@@ -127,15 +128,29 @@ extern(C) void kernel(size_t HART_ID){
         putchar('\n');
     }
 
-    //insert funny crash
-    asm @nogc nothrow{
-        `
-            unimp
-        `
-        :
-        :
-        :;
-    }
+    init_kmalloc();
 
-    PANIC("No panic :)");
+    //lets try allocating "H E L L O W O R L D ! \n \0";
+    char *s = cast(char *)kmalloc(14);
+    s[0] = 'H';
+    s[1] = 'E';
+    s[2] = 'L';
+    s[3] = 'L';
+    s[4] = 'O';
+    s[5] = ' ';
+    s[6] = 'W';
+    s[7] = 'O';
+    s[8] = 'R';
+    s[9] = 'L';
+    s[10] = 'D';
+    s[11] = '!';
+    s[12] = '\n';
+    s[13] = '\0';
+
+    puts(s);
+
+    //if it ever returns... well that means that something really bad happened;
+    for(;;){
+        PANIC("");
+    }
 }
