@@ -75,6 +75,11 @@ PAGE_TABLE *find_next_kernel_page_table_allocation(){
     return cast(PAGE_TABLE *)(&((cast(uint *)last_allocation)[1024]));
 }
 
+void *get_kernel_page_table_physical_address(){
+    uintptr_t entry = kernel_root_page_table.get_index(((cast(uintptr_t)kernel_root_page_table)>>22));
+    return cast(void *)(((entry >> 10)<<12));
+}
+
 void init_paging(void *DTP_PHYSICAL_ADDRESS){
     //feels amazing to have memory safe code
     memset(cast(ubyte *)&pages, 0xFF, pages.length); 

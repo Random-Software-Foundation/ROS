@@ -1,4 +1,5 @@
 import video;
+import processes.d;
 import kstdlib;
 
 extern(C):
@@ -50,6 +51,10 @@ struct INTERRUPT_INFO{
 void HANDLE_INTERRUPT(size_t scause, size_t stval, const INTERRUPT_INFO* information){
     size_t code = scause & 0x07FFFFFFF; //we'll think about this later
     switch(scause){
+        case 5:
+            //in this case, I should also provide the page table pointer as well;
+            void *page_table = ROSRunScheduler(size_t stval, const INTERRUPT_INFO* information);
+            break;
         default:
             putstr("CRITICAL: THE OPERATING SYSTEM HAS ENCOUNTERED AN UNRECOVERABLE INTERRUPT\n");
             putstr("SCAUSE: ");
