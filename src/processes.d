@@ -117,10 +117,6 @@ size_t ROSDestroyTask();
 //This destroys child processes, this one has multiple checks to make sure task_ID indeed is a child of the current process
 size_t ROSDestroyChildTask(size_t task_ID);
 
-//null if no such task exists
-//this will later be the interface of another file called ipc.d
-void *ROSCreateIPC(size_t taskID);
-
 /*
     These functions should only be used by the operating system. Therefore it should not be exposed by the OS
 */
@@ -174,15 +170,26 @@ private void ROSSetTimer(){
     return;
 }
 
+size_t get_current_process(){
+    for(int i = 0; i<MAX_TASKS; i++){
+        if(tasks[i].status == RUNNING){
+            return i;
+        }
+    }
+    return MAX_TASKS + 1;
+}
+
 //this is the scheduler, I just copied the same arguments as the trap handler LMAOOOOO
 void ROSRunScheduler(size_t stval, INTERRUPT_INFO* information){
     //find the current running process
     size_t current_process_index = get_current_process();
 
     //suppose the kernel is the only process
-    if(current_process_index == 1025){
-        return;
+    if(current_process_index == MAX_TASKS + 1){
+        goto start_running;
     }
+
+    (tasks[current_process_index]).status = AVAILABLE;
 
     //first thing's first, WHATEVER the FUCK is in the kernel's stack right now needs to be saved.
     {
@@ -231,7 +238,7 @@ void ROSRunScheduler(size_t stval, INTERRUPT_INFO* information){
 
     //find a new task
     for(int i = 0; i < MAX_TASKS; i++){
-        size_t next_task_index = (last_task + i + 1)% 1024;
+        size_t next_task_index = (last_task_index + i + 1)% 1024;
         if(tasks[next_task_index].status == AVAILABLE){
             tasks[next_task_index].status = RUNNING;
             current_process_index = next_task_index;
@@ -282,8 +289,7 @@ void ROSRunScheduler(size_t stval, INTERRUPT_INFO* information){
         information.sstatus = current_task.sstatus;
         //we do not save sscratch. Id like to keep it that way
 
-        information.stval = current_task.stval;
-        new_page_table = current_task.page_table;
+        new_page_table = cast(uintptr_t)current_task.page_table;
     }
 
     //upload the new page table
@@ -291,13 +297,14 @@ void ROSRunScheduler(size_t stval, INTERRUPT_INFO* information){
         //this should be somewhere in the kernel's memory, 
         //it should always be mini pages (I'm not gonna do megapages like I did with the kernel)
         uintptr_t table = cast(uintptr_t) new_page_table;
-        TABLE *kernel_entry = cast(TABLE *)(((kernel_root_page_table.get_index((table >> 22)&0x3FF)) >> 10) << 12);
+        PAGE_TABLE *kernel_entry = cast(PAGE_TABLE *)(((kernel_root_page_table.get_index((table >> 22)&0x3FF)) >> 10) << 12);
         uintptr_t physical_address = kernel_entry.get_index((table >> 12) & 0x3FF);
         physical_address = ((physical_address >> 10) << 12);
 
         reload_page_table(cast(void *)physical_address);
     }
 
+    start_running:
     //set the timer (I try to do that at the end to make the timer more accurate)
     ROSSetTimer();
 
