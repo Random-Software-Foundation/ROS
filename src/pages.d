@@ -256,6 +256,19 @@ size_t count_free_pages(){
     return count;
 }
 
+//counts how many pages a page table uses
+size_t count_page_table_usage(PAGE_TABLE *table){
+    size_t counter = 1; //including root page table
+    for(int i = 0; i < 1024; i++){
+        size_t table_content = table.get_index(i);
+        if((table_content & 0xFu) == 1u){
+            counter = counter + 1;
+        }
+    }
+    return counter;
+}
+
+//returns number of pages allocated
 size_t palloc(size_t n){
     assert(n < 1022);
 

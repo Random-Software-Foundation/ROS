@@ -8,8 +8,10 @@ import kstdlib;
 import cstdlib;
 import pages;
 import kmemory;
-import root_process;
+import rootprocess;
 import ldc.llvmasm : __asm;
+import processes;
+import rootprocess;
 
 @nogc:
 nothrow:
@@ -18,6 +20,7 @@ nothrow:
 extern(C):
 
 extern void reload_tlb();
+extern void init_interrupts();
 
 void kernel_setup(size_t HART_ID, void* DEVICE_TREE_POINTER, void *DTP_PHYSICAL_ADDRESS){
     putchar('\n');
@@ -152,8 +155,11 @@ extern(C) void kernel(size_t HART_ID){
 
     //now, it is time to lock in
     //for now I have no solution for this, I'm just gonna allocate 8192 items onto the heap LOL
-    ubyte *psuedo_extremely_dangerous_stack = cast(ubyte *)malloc(8192);
-    size_t root_ID = ROSCreateTask(true, cast(uintptr_t)&root_process, &psuedo_extremely_dangerous_stack[8191]);
+    size_t root_ID = ROSCreateChildTask(&root_process, null);
+
+    init_interrupts();
+
+    INTERRUPT_INFO *psuedo_interrupt = kmalloc(INTERRUPT_INFO.sizeof);
 
     //if it ever returns... well that means that something really bad happened;
     for(;;){

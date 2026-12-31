@@ -6,6 +6,8 @@ import dstdlib;
 import kstdlib;
 import pages;
 import trap_handler;
+import kmemory;
+import kthread;
 
 extern(C):
 @nogc:
@@ -15,6 +17,7 @@ nothrow:
 
 extern void reload_tlb();
 extern void reload_page_table(void *table);
+extern void *get_gp();
 
 //every single process in this kernel uses this API. 
 //So the design needs to be EXTREMELY careful
@@ -87,35 +90,153 @@ struct TASK{
     size_t stval;
 }
 
+struct PSUEDO_TASK{
+    size_t ID;
+    size_t status;
+    uintptr_t page_table;
+    size_t parent_process;
+
+    size_t zero;
+    void *ra;
+    void *gp;
+    size_t tp;
+}
+
+enum size_t below_kernel = 0xBFC00000;
+
 //A process typically has an ID of its position in the array
 //however this may change and IDs will not always be exactly equal to its position in the array
 __gshared const size_t MAX_TASKS = 1024;
 __gshared TASK[MAX_TASKS] tasks;
 __gshared size_t num_tasks = 0;
 __gshared size_t last_task_index;
+__gshared size_t next_process = 0;
+
+//note that this kernel task does not expose the page table
+//note that this kernel should never have a parent process LMAO
+__gshared PSUEDO_TASK KERNEL_TASK = {MAX_TASKS + 1, TASK_STATUS.RUNNING, 0, 0,   0, &kernel_thread_cleanup, null, 0};
 
 //ideally this should be calculated. For now, we'll hardcode it
 __gshared const size_t MAX_TIME = 500000;
 __gshared const size_t MIN_TIME = 100000;
 __gshared const size_t QUANTA   = 10000000;
 
-/*
-    bool inheriting:    as suggested, this creates a thread.
-                        you can imagine as if a thread is a process that inherits most of the page table
-    
-    uintptr_t entry:    This is an entry point given by the parent thread or parent process
-    uintptr_t stack:    This is given by the kernel.
+//constants to know about processes
+__gshared const size_t STACK_SIZE = 2;
 
-    The accessible API for ROSCreateTask in usermode is:
-    ROSCreateTask(bool inheriting, uintptr_t entry)
-*/
-size_t ROSCreateTask(bool inheriting, uintptr_t entry, uintptr_t stack);
+private size_t get_current_process(){
+    for(int i = 0; i<MAX_TASKS; i++){
+        if(tasks[i].status == TASK_STATUS.RUNNING){
+            return i;
+        }
+    }
+    return KERNEL_TASK.ID;
+}
+
+private size_t get_empty_task_slot(){
+    for(int i = 0; i < MAX_TASKS; i++){
+        if(tasks[i].status == TASK_STATUS.DEAD){
+            return i;
+        }
+    }
+    return KERNEL_TASK.ID + 1; //we dont ever want to expose the kernel task
+
+}
+
+size_t ROSCreateChildTask(void *entry, void* tls_pointer){
+    KERNEL_TASK.gp = get_gp();
+    size_t index = get_empty_task_slot();
+    if(index >= MAX_TASKS){
+        return 0;
+    }
+
+    TASK *child = &tasks[index];
+    memset(cast(void *)child, 0, TASK.sizeof);
+    PAGE_TABLE *child_table;
+
+    //because the child inherits everything from the parent, we'll copy the page table as well
+    size_t parent_index = get_current_process();
+    PAGE_TABLE *parent_table;
+    
+
+    if(parent_index == KERNEL_TASK.ID){
+        parent_table = kernel_root_page_table;
+        child.gp = cast(uint)(KERNEL_TASK.gp);
+    }
+    else{
+        parent_table = cast(PAGE_TABLE *)tasks[parent_index].page_table;
+        child.tp = cast(uint)tls_pointer;
+        child.gp = tasks[parent_index].gp;
+    }
+
+    //then, we just copy the same page table actually
+    //it turns out... if you copy everything at once, its actually quite fucking horrible to clean up if you miscounted
+    //thats why you do this
+    if(count_page_table_usage(parent_table) > count_free_pages()){
+        return 0;
+    }
+
+    //copy the root table over.
+    child_table = cast(PAGE_TABLE *)kgetpage();
+
+    for(size_t i = 0; i < 1024; i++){
+        child_table.set_index(i, parent_table.get_index(i));
+    }
+
+    //for the most part, a child task should retain the same few things
+    //the only difference is the stack. 
+
+    child.sepc = cast(size_t)entry;
+    child.sp = 0xC0000000u - 4u;
+
+    //between the kernel and normal processes: the kernel actually has a different layout and has different requirements
+
+    //the only garuntee I have is that the stack segment will always exist because I designed it that way LMAO
+    //get the stack segment
+    //no matter the case, you still have to replace that section
+    {
+        size_t segment = 0xBFC00000;
+        palloc(1);
+        scope(exit){
+            destroy_temporary_allocation();
+            reload_tlb();
+        }
+
+        reload_tlb();
+
+        PAGE_TABLE *zero = cast(PAGE_TABLE *) ((((cast(uintptr_t)kernel_root_page_table.get_index(0))) >> 10) << 12);
+        uintptr_t address = (zero.get_index(1) >> 10) << 12;
+        child_table.set_index(segment >> 22, ((address >> 12) << 10) + PAGE_V);
+        reload_tlb();
+
+        PAGE_TABLE *temp = cast(PAGE_TABLE *)0x1000;
+        temp.set_index(1022, (((cast(uintptr_t)find_free_page()) >> 12) << 10) + PAGE_V + PAGE_R + PAGE_W);
+        temp.set_index(1023, (((cast(uintptr_t)find_free_page()) >> 12) << 10) + PAGE_V + PAGE_R + PAGE_W);
+        reload_tlb();
+    }
+
+    //originally I wanted it to be two different things: kernel threads and other threads
+    //until I realized I can just shove the kernel's stack under the kernel's code,
+    //this way, both the kernel and other threads share the same thread-local stack initialization
+    
+    destroy_temporary_allocation();
+    reload_tlb();
+
+    child.ID = next_process;
+    next_process++;
+
+    return child.ID;
+}
 
 //This destroys the current task, we do not expose task_ID because a process can destroy another process
-size_t ROSDestroyTask();
+size_t ROSDestroyTask(){
+    return 0;
+}
 
 //This destroys child processes, this one has multiple checks to make sure task_ID indeed is a child of the current process
-size_t ROSDestroyChildTask(size_t task_ID);
+size_t ROSDestroyChildTask(size_t task_ID){
+    return 0;
+}
 
 /*
     These functions should only be used by the operating system. Therefore it should not be exposed by the OS
@@ -170,26 +291,18 @@ private void ROSSetTimer(){
     return;
 }
 
-size_t get_current_process(){
-    for(int i = 0; i<MAX_TASKS; i++){
-        if(tasks[i].status == RUNNING){
-            return i;
-        }
-    }
-    return MAX_TASKS + 1;
-}
-
 //this is the scheduler, I just copied the same arguments as the trap handler LMAOOOOO
 void ROSRunScheduler(size_t stval, INTERRUPT_INFO* information){
     //find the current running process
     size_t current_process_index = get_current_process();
+    uintptr_t new_page_table;
 
     //suppose the kernel is the only process
     if(current_process_index == MAX_TASKS + 1){
         goto start_running;
     }
 
-    (tasks[current_process_index]).status = AVAILABLE;
+    (tasks[current_process_index]).status = TASK_STATUS.AVAILABLE;
 
     //first thing's first, WHATEVER the FUCK is in the kernel's stack right now needs to be saved.
     {
@@ -239,15 +352,14 @@ void ROSRunScheduler(size_t stval, INTERRUPT_INFO* information){
     //find a new task
     for(int i = 0; i < MAX_TASKS; i++){
         size_t next_task_index = (last_task_index + i + 1)% 1024;
-        if(tasks[next_task_index].status == AVAILABLE){
-            tasks[next_task_index].status = RUNNING;
+        if(tasks[next_task_index].status == TASK_STATUS.AVAILABLE){
+            tasks[next_task_index].status = TASK_STATUS.RUNNING;
             current_process_index = next_task_index;
             break;
         }
     }
 
     //load this task into memory
-    uintptr_t new_page_table;
     {
         TASK *current_task = &tasks[current_process_index];
 

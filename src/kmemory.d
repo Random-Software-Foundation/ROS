@@ -80,60 +80,6 @@ void init_kmalloc(){
     return;
 }
 
-size_t extend_heap(size_t pages){
-    //calculate the size necesary
-    if(pages > (0xC1400000 - kernel_next_page_location + 1)/4096){
-        return 0;
-    }
-    
-    size_t pages_allocated = palloc(pages);
-    PAGE_TABLE *zero = cast(PAGE_TABLE *)((kernel_root_page_table.get_index(0) >> 10) << 12);
-    for(size_t i = 1; i <= pages_allocated; i++){
-        uintptr_t entry = ((kernel_next_page_location >> 12) << 10);
-        
-        //The entry doesn't exist
-        if(kernel_root_page_table.get_index((kernel_next_page_location >> (12 + 10)) & 0x3FF) == 0){
-            kernel_root_page_table.set_index((kernel_next_page_location >> (12 + 10)), (((cast(uintptr_t)find_next_kernel_page_table_allocation()) >> 12) << 10) + PAGE_V);
-        }
-        PAGE_TABLE *temp = cast(PAGE_TABLE *)((cast(uintptr_t)(cast(PAGE_TABLE *)kernel_root_page_table.get_index(((kernel_next_page_location >> 22) & 0x3FF))) >> 10) << 12);
-        
-        uintptr_t page_address = ((zero.get_index(i) >> 10) << 12);
-
-        temp.set_index(((kernel_next_page_location >> 12) & 0x3FF), ((page_address >> 12) << 10) + PAGE_V + PAGE_W + PAGE_R);
-        kernel_next_page_location = kernel_next_page_location + 4096;
-    }
-
-    destroy_temporary_allocation();
-    reload_tlb();
-
-    return pages_allocated;
-}
-
-size_t decrease_heap_size(size_t pages){
-    //we want to leave some space for the heap
-    if(kernel_heap_start >= (kernel_next_page_location - (pages * 4096) - (5 * 4096))) {
-        return 0;
-    }
-    
-    //removing the page
-    for(int i = 0; i < pages; i++){
-        kernel_next_page_location = kernel_next_page_location - 4096;
-        //just delete the entries
-
-        size_t block = (kernel_next_page_location >> (12 + 10)) & 0x3FF;
-        size_t entry = (kernel_next_page_location >> 12) & 0x3FF;
-
-        PAGE_TABLE *secondary = cast(PAGE_TABLE *)kernel_root_page_table.get_index(block);
-        uintptr_t paddr = (secondary.get_index(entry) >> 10) << 12;
-        secondary.set_index(entry, 0);
-        destroy_page(cast(void *)paddr);
-    }
-
-    reload_tlb();
-
-    return pages;
-}
-
 void *kmalloc(size_t n){
     //first align n
     n = n + (n%8 == 0 ? 0 : (8 - (n%8)));
@@ -149,14 +95,9 @@ void *kmalloc(size_t n){
         current = current.next;
     }
 
-    //if we reached near the end
-    //we roughly expect a loss of 8 bytes (ulong)
-    if(cast(uintptr_t)current > kernel_next_page_location - KM_BLOCK.sizeof - 8){
-        size_t extension = (n/4096) + (n%4096 == 0 ? 0 : 1);
-        size_t pages = extend_heap(extension);
-        if(pages < extension){
-            goto closing;
-        }
+    //if there is no more allocation to be made:
+    if(cast(uintptr_t)current > kernel_next_page_location - KM_BLOCK.sizeof){
+        return null;
     }
 
     //then we check the heap
@@ -225,4 +166,34 @@ void kfree(void *ptr){
     }
 
     return;
+}
+
+//this gets 1 singular page LMAO
+void *kgetpage(){
+    size_t num_pages = palloc(1);
+    if(num_pages != 1){
+        return null;
+    }
+
+    //the current new page is here, we update it as the following
+    PAGE_TABLE *zero = cast(PAGE_TABLE *)(((kernel_root_page_table.get_index(0)) >> 10)<< 12);
+    uintptr_t temp = (((cast(uintptr_t)(zero.get_index(1))) >> 10) << 12);
+
+    uintptr_t high = (kernel_next_page_location >> (12 + 10)) & 0x3FF;
+    uintptr_t low = (kernel_next_page_location >> 12) & 0x3FF;
+
+    PAGE_TABLE *table = cast(PAGE_TABLE *)(((kernel_root_page_table.get_index(high)) >> 10) << 12);
+    if(table == null){
+        table = cast(PAGE_TABLE *)find_next_kernel_page_table_allocation();
+        assert(table != null);
+        (kernel_root_page_table.set_index(high, (((cast(uintptr_t)table)>>12)<<10) + PAGE_V));
+    }
+
+    table.set_index(low, (((temp >> 12) << 10) + PAGE_W + PAGE_R + PAGE_V));
+    kernel_next_page_location = kernel_next_page_location + 4096;
+
+    destroy_temporary_allocation();
+    reload_tlb();
+
+    return cast(void *)(kernel_next_page_location - 4096);
 }
