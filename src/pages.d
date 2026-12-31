@@ -280,7 +280,7 @@ size_t palloc(size_t n){
     PAGE_TABLE *secondary = cast(PAGE_TABLE *)((kernel_root_page_table.get_index(0) >> 10) << 12);
 
     for(int i = 1; i < n + 1; i++){
-        //its so cooked this is an o(n) operation 🥀
+        //its so cooked this is an o(n^2) operation 🥀
         uintptr_t temp = cast(uintptr_t)find_free_page();
         if(temp == 0){
             return i - 1;

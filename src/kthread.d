@@ -7,5 +7,5 @@ nothrow:
 @live:
 
 void kernel_thread_cleanup(){
-    PANIC("");
+    ROSDestroyTask();
 }

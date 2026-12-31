@@ -230,6 +230,42 @@ size_t ROSCreateChildTask(void *entry, void* tls_pointer){
 
 //This destroys the current task, we do not expose task_ID because a process can destroy another process
 size_t ROSDestroyTask(){
+    size_t task_ID = get_current_process();
+    for(int i = 0; i < MAX_TASKS; i++){
+        if(tasks[i].parent_process = task_ID){
+            ROSDestroyChildTask(tasks[i].ID);
+        }
+    }
+
+    //destroy the current process's page table and all allocations
+    PAGE_TABLE *ROOT_TABLE = cast(PAGE_TABLE *)(tasks[i].page_table);
+    PAGE_TABLE *SECONDARY = 0x1000;
+    PAGE_TABLE *zero = ((kernel_root_page_table.get_index(0) >> 10) << 12);
+    for(int i = 0; i < (0xBFC00000 >> 22) + 1 ; i++){
+        //create a temporary allocation
+        uintptr_t entry = ROOT_TABLE.get_index(i);
+        if(entry = 0){
+            break;
+        }
+        zero.set_index(1, entry);
+        reload_tlb();
+        
+        for(int i = 0; i < 1024; i++){
+            uintptr_t physical_address = ((zero.get_index(i) >> 10) << 12);
+            if(physical_address != 0){
+                destroy_page(physical_address);
+            }
+        }
+
+        //then destory the page table itself
+        uintptr_t physical_address = ((entry >> 10) << 12);
+        destroy_page(physical_address);
+        zero.set_index(1, 0);
+        ROOT_TABLE.set_index(i,0);
+        destroy_temporary_allocation();
+        reload_tlb();
+    }
+
     return 0;
 }
 
